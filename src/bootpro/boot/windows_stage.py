@@ -216,7 +216,7 @@ def stage_windows_boot_payload(
                     )
                 temporary.rename(destination)
                 staged.append(StagedBootFile(
-                    source_path=actual_path,
+                    source_path=iso_name,
                     destination=destination,
                     size_bytes=size,
                     sha256=digest.hexdigest(),
