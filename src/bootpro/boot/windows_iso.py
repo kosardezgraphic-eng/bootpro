@@ -1,7 +1,7 @@
 """Read-only inspection of Windows installation ISO images.
 
-This module does not mount, extract, modify, or boot an ISO. It parses the
-ISO-9660 primary volume descriptor and directory records directly.
+PyCdlib is used to inspect ISO-9660, Joliet, and UDF namespaces. The source
+image is opened read-only and is never modified.
 """
 from __future__ import annotations
 
@@ -9,13 +9,20 @@ from dataclasses import dataclass
 from pathlib import Path
 import hashlib
 
+import pycdlib
+
 SECTOR_SIZE = 2048
 PVD_SECTOR = 16
-MAX_DIRECTORY_BYTES = 64 * 1024 * 1024
+_REQUIRED_PATHS = (
+    "bootmgr",
+    "boot/bcd",
+    "boot/boot.sdi",
+    "sources/boot.wim",
+)
 
 
 class IsoInspectionError(ValueError):
-    """The image is not a readable ISO-9660 image supported by this parser."""
+    """The image is not a readable ISO image supported by the parser."""
 
 
 @dataclass(frozen=True)
@@ -24,6 +31,8 @@ class WindowsIsoReport:
     size_bytes: int
     sha256: str
     iso9660: bool
+    udf: bool
+    joliet: bool
     boot_catalog: bool
     bios_boot_entry: bool
     efi_boot_entry: bool
@@ -38,98 +47,101 @@ class WindowsIsoReport:
     notes: tuple[str, ...]
 
 
-def _u32le(data: bytes, offset: int) -> int:
-    return int.from_bytes(data[offset:offset + 4], "little")
-
-
-def _read_exact(handle, offset: int, length: int) -> bytes:
-    handle.seek(offset)
-    data = handle.read(length)
-    if len(data) != length:
-        raise IsoInspectionError("Unexpected end of ISO image")
-    return data
-
-
-def _parse_record(record: bytes) -> tuple[str, int, int, bool] | None:
-    if not record or record[0] == 0:
-        return None
-    length = record[0]
-    if length < 34 or length > len(record):
-        raise IsoInspectionError("Invalid ISO directory record")
-    name_len = record[32]
-    if 33 + name_len > length:
-        raise IsoInspectionError("Invalid ISO directory identifier")
-    raw_name = record[33:33 + name_len]
-    if raw_name == b"\x00":
-        name = "."
-    elif raw_name == b"\x01":
-        name = ".."
-    else:
-        name = raw_name.decode("ascii", errors="replace")
-        if ";" in name:
-            name = name.rsplit(";", 1)[0]
-        name = name.rstrip(".")
-    extent = _u32le(record, 2)
-    size = _u32le(record, 10)
-    is_dir = bool(record[25] & 0x02)
-    return name.casefold(), extent, size, is_dir
-
-
-def _directory_entries(handle, extent: int, size: int):
-    if size < 0 or size > MAX_DIRECTORY_BYTES:
-        raise IsoInspectionError("ISO directory exceeds inspection safety limit")
-    data = _read_exact(handle, extent * SECTOR_SIZE, size)
-    offset = 0
-    while offset < len(data):
-        record_len = data[offset]
-        if record_len == 0:
-            offset = ((offset // SECTOR_SIZE) + 1) * SECTOR_SIZE
+def _normalise_iso_path(value: str) -> str:
+    parts = []
+    for part in value.replace("\\", "/").strip("/").split("/"):
+        if not part:
             continue
-        record = data[offset:offset + record_len]
-        parsed = _parse_record(record)
-        if parsed is not None:
-            yield parsed
-        offset += record_len
+        if ";" in part:
+            part = part.rsplit(";", 1)[0]
+        parts.append(part.rstrip(".").casefold())
+    return "/".join(parts)
 
 
-def _find_path(handle, root_extent: int, root_size: int, path: str) -> bool:
-    current_extent, current_size = root_extent, root_size
-    parts = [part.casefold() for part in path.strip("/").split("/") if part]
-    if not parts:
-        return False
-    is_dir = True
-    for index, part in enumerate(parts):
-        found = None
-        for name, extent, size, child_is_dir in _directory_entries(
-            handle, current_extent, current_size
-        ):
-            if name == part:
-                found = (extent, size, child_is_dir)
-                break
-        if found is None:
-            return False
-        current_extent, current_size, is_dir = found
-        if index < len(parts) - 1 and not is_dir:
-            return False
-    return True
+def _namespace_order(iso: pycdlib.PyCdlib) -> list[str]:
+    namespaces: list[str] = []
+    if iso.has_udf():
+        namespaces.append("udf_path")
+    if iso.has_joliet():
+        namespaces.append("joliet_path")
+    namespaces.append("iso_path")
+    return namespaces
 
 
-def _el_torito_entries(handle) -> tuple[bool, bool, bool]:
+def _namespace_index(iso: pycdlib.PyCdlib, namespace: str) -> dict[str, str]:
+    """Build a case-insensitive path index while preserving source path spelling."""
+    index: dict[str, str] = {}
+    try:
+        for directory, directories, files in iso.walk(**{namespace: "/"}):
+            parent = directory.rstrip("/")
+            for name in (*directories, *files):
+                if name in (".", ".."):
+                    continue
+                full_path = f"{parent}/{name}" if parent else f"/{name}"
+                index.setdefault(_normalise_iso_path(full_path), full_path)
+    except Exception as exc:
+        raise IsoInspectionError(
+            f"Unable to enumerate the ISO {namespace.removesuffix('_path')} namespace: {exc}"
+        ) from exc
+    return index
+
+
+def resolve_windows_boot_files(
+    iso: pycdlib.PyCdlib,
+) -> tuple[str, dict[str, str], dict[str, int]]:
+    """Select the best filesystem namespace and resolve required boot files."""
+    last_error: Exception | None = None
+    for namespace in _namespace_order(iso):
+        try:
+            index = _namespace_index(iso, namespace)
+            paths = {
+                wanted: index.get(_normalise_iso_path(wanted))
+                for wanted in _REQUIRED_PATHS
+            }
+            if not all(paths.values()):
+                continue
+            sizes: dict[str, int] = {}
+            for wanted, actual_path in paths.items():
+                extents = iso.get_file_byte_extents(**{namespace: actual_path})
+                sizes[wanted] = sum(length for _offset, length in extents)
+            return namespace, {key: value for key, value in paths.items() if value}, sizes
+        except Exception as exc:
+            last_error = exc
+    if last_error is not None:
+        raise IsoInspectionError(f"Unable to inspect Windows boot files: {last_error}") from last_error
+    raise IsoInspectionError(
+        "Windows PE boot files were not found in the ISO-9660, Joliet, or UDF namespace"
+    )
+
+
+def _el_torito_entries(path: Path) -> tuple[bool, bool, bool]:
+    """Read the ISO-9660 boot catalog when a primary volume descriptor exists."""
     catalog_lba = None
-    for sector in range(PVD_SECTOR, PVD_SECTOR + 64):
-        descriptor = _read_exact(handle, sector * SECTOR_SIZE, SECTOR_SIZE)
-        if descriptor[1:6] != b"CD001" or descriptor[6] != 1:
-            break
-        if descriptor[0] == 255:
-            break
-        if descriptor[0] == 0 and descriptor[7:30].startswith(
-            b"EL TORITO SPECIFICATION"
-        ):
-            catalog_lba = _u32le(descriptor, 71)
-            break
-    if catalog_lba is None:
+    try:
+        with path.open("rb") as handle:
+            for sector in range(PVD_SECTOR, PVD_SECTOR + 64):
+                handle.seek(sector * SECTOR_SIZE)
+                descriptor = handle.read(SECTOR_SIZE)
+                if len(descriptor) != SECTOR_SIZE:
+                    break
+                if descriptor[1:6] != b"CD001" or descriptor[6] != 1:
+                    break
+                if descriptor[0] == 255:
+                    break
+                if descriptor[0] == 0 and descriptor[7:30].startswith(
+                    b"EL TORITO SPECIFICATION"
+                ):
+                    catalog_lba = int.from_bytes(descriptor[71:75], "little")
+                    break
+            if catalog_lba is None:
+                return False, False, False
+            handle.seek(catalog_lba * SECTOR_SIZE)
+            catalog = handle.read(SECTOR_SIZE)
+    except OSError:
         return False, False, False
-    catalog = _read_exact(handle, catalog_lba * SECTOR_SIZE, SECTOR_SIZE)
+
+    if len(catalog) != SECTOR_SIZE:
+        return True, False, False
     validation = catalog[:32]
     checksum = sum(
         int.from_bytes(validation[i:i + 2], "little")
@@ -137,7 +149,7 @@ def _el_torito_entries(handle) -> tuple[bool, bool, bool]:
     ) & 0xFFFF
     valid = (
         validation[0] == 1
-        and validation[30:32] == b"\x55\xaa"
+        and validation[30:32] == b"\\x55\\xaa"
         and checksum == 0
     )
     if not valid:
@@ -171,36 +183,53 @@ def inspect_windows_iso(
     if not image.is_file():
         raise IsoInspectionError("ISO file does not exist")
     size = image.stat().st_size
-    if size < (PVD_SECTOR + 1) * SECTOR_SIZE:
-        raise IsoInspectionError("File is too small to be an ISO-9660 image")
+    if size < 32 * SECTOR_SIZE:
+        raise IsoInspectionError("File is too small to be a readable ISO image")
 
-    with image.open("rb") as handle:
-        pvd = _read_exact(handle, PVD_SECTOR * SECTOR_SIZE, SECTOR_SIZE)
-        if pvd[0] != 1 or pvd[1:6] != b"CD001" or pvd[6] != 1:
-            raise IsoInspectionError("ISO-9660 primary volume descriptor not found")
-        root_record_len = pvd[156]
-        root_record = pvd[156:156 + root_record_len]
-        root = _parse_record(root_record)
-        if root is None or not root[3]:
-            raise IsoInspectionError("ISO root directory record is invalid")
-        root_extent, root_size = root[1], root[2]
+    iso = pycdlib.PyCdlib()
+    try:
+        try:
+            iso.open(str(image), mode="rb")
+        except Exception as exc:
+            raise IsoInspectionError(f"Unable to open ISO image: {exc}") from exc
 
-        has_bootmgr = _find_path(handle, root_extent, root_size, "BOOTMGR")
-        has_bcd = _find_path(handle, root_extent, root_size, "BOOT/BCD")
-        has_sdi = _find_path(handle, root_extent, root_size, "BOOT/BOOT.SDI")
-        has_wim = _find_path(handle, root_extent, root_size, "SOURCES/BOOT.WIM")
-        has_efi = _find_path(handle, root_extent, root_size, "EFI/BOOT/BOOTX64.EFI")
-        catalog, bios_entry, efi_entry = _el_torito_entries(handle)
+        udf = iso.has_udf()
+        joliet = iso.has_joliet()
+        namespace, resolved, _sizes = resolve_windows_boot_files(iso)
+        has_bootmgr = "bootmgr" in resolved
+        has_bcd = "boot/bcd" in resolved
+        has_sdi = "boot/boot.sdi" in resolved
+        has_wim = "sources/boot.wim" in resolved
+
+        index = _namespace_index(iso, namespace)
+        has_efi = _normalise_iso_path("efi/boot/bootx64.efi") in index
+        catalog, bios_entry, efi_entry = _el_torito_entries(image)
         digest = ""
         if calculate_sha256:
-            handle.seek(0)
             hasher = hashlib.sha256()
-            for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-                hasher.update(chunk)
+            with image.open("rb") as handle:
+                for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                    hasher.update(chunk)
             digest = hasher.hexdigest()
+    finally:
+        iso.close()
+
+    with image.open("rb") as handle:
+        handle.seek(PVD_SECTOR * SECTOR_SIZE)
+        pvd = handle.read(SECTOR_SIZE)
+    has_iso9660 = (
+        len(pvd) == SECTOR_SIZE
+        and pvd[0] == 1
+        and pvd[1:6] == b"CD001"
+        and pvd[6] == 1
+    )
 
     windows = has_bootmgr and has_bcd and has_sdi and has_wim
     notes: list[str] = []
+    if udf:
+        notes.append("UDF filesystem detected and inspected.")
+    if namespace == "udf_path":
+        notes.append("Windows boot files were resolved from the UDF namespace.")
     if not windows:
         notes.append(
             "Windows PE boot files were not fully recognized (BOOTMGR, BOOT/BCD, BOOT/BOOT.SDI, and SOURCES/BOOT.WIM are required)."
@@ -210,13 +239,14 @@ def inspect_windows_iso(
     if windows and not (catalog and bios_entry):
         notes.append("A BIOS El Torito boot entry was not detected.")
     notes.append("This is an ISO structure check only; it does not boot Windows Setup.")
-    notes.append("BootPro currently has no production Windows ISO boot backend.")
 
     return WindowsIsoReport(
         path=image,
         size_bytes=size,
         sha256=digest,
-        iso9660=True,
+        iso9660=has_iso9660,
+        udf=udf,
+        joliet=joliet,
         boot_catalog=catalog,
         bios_boot_entry=bios_entry,
         efi_boot_entry=efi_entry,
