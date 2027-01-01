@@ -45,13 +45,19 @@ class VentoyCopySafetyTests(unittest.TestCase):
     def test_linux_discovery_is_read_only_and_filters_ventoy_label(self):
         payload = {
             "blockdevices": [{
-                "path": "/dev/sdb", "type": "disk", "rm": 1,
+                "path": "/dev/sdb", "type": "disk", "rm": 1, "tran": "usb",
                 "children": [{
                     "path": "/dev/sdb1", "type": "part", "size": 1234,
                     "mountpoint": "/media/ventoy", "label": "Ventoy", "fstype": "exfat",
                 }, {
                     "path": "/dev/sdb2", "type": "part", "size": 32,
                     "mountpoint": "/media/efi", "label": "VTOYEFI", "fstype": "vfat",
+                }],
+            }, {
+                "path": "/dev/sdc", "type": "disk", "rm": 0, "tran": "usb",
+                "children": [{
+                    "path": "/dev/sdc1", "type": "part", "size": 2345,
+                    "mountpoint": "/media/external-ventoy", "label": "Ventoy", "fstype": "exfat",
                 }],
             }]
         }
@@ -60,9 +66,10 @@ class VentoyCopySafetyTests(unittest.TestCase):
              patch("bootpro.core.ventoy.shutil.which", return_value="/usr/bin/lsblk"), \
              patch("bootpro.core.ventoy.subprocess.run", return_value=completed) as run:
             found = list_ventoy_partitions()
-        self.assertEqual(len(found), 1)
+        self.assertEqual(len(found), 2)
         self.assertEqual(found[0].disk_device, "/dev/sdb")
         self.assertEqual(found[0].label, "Ventoy")
+        self.assertEqual(found[1].disk_device, "/dev/sdc")
         command = run.call_args.args[0]
         self.assertEqual(command[0], "lsblk")
         self.assertNotIn("format", " ".join(command).casefold())
