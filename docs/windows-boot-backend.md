@@ -1,59 +1,129 @@
-# Windows ISO boot backend: engineering decision
+# Native Windows ISO boot backend
 
-## Decision
+## Architecture decision: independent of Ventoy
 
-Do not use GRUB `loopback` as a Windows installer boot implementation. The current GRUB menu is a discovery/preview menu only; it does not boot Windows Setup.
+BootPro does not install, invoke, embed, or redistribute Ventoy. The USB design
+uses a small FAT32 boot partition and a larger NTFS data partition:
 
-The production backend must provide ISO-as-virtual-optical-media semantics (the approach documented by Ventoy) or an independently implemented equivalent. A WIMBOOT path may be offered only as a separately tested fallback for supported official Windows ISO images.
+- FAT32: GRUB2, the UEFI iPXE loader, wimboot, generated BootPro menus, and the
+  small Windows PE boot payload for each staged ISO.
+- NTFS: the original Windows ISO files, stored unchanged under `/ISO`.
 
-## Firmware and target-disk rules
+The ISO is opened read-only. BootPro stages only these four files onto FAT32:
 
-- Firmware chooses whether the USB starts in UEFI or Legacy BIOS mode. BootPro cannot switch that mode from GRUB.
-- UEFI is the supported Windows 11 installation path and expects a GPT target disk.
-- Legacy/CSM is not an officially supported Windows 11 installation path.
-- A menu item may report the active firmware mode and guide the user back to firmware setup; it must never claim that selecting GPT/MBR changes firmware mode.
-- BootPro must not inspect or alter the target disk's partition table as part of this flow.
+- `/bootmgr` → `BootPro/Images/<digest>/bootmgr`
+- `/boot/BCD` → `BootPro/Images/<digest>/BCD`
+- `/boot/boot.sdi` → `BootPro/Images/<digest>/boot.sdi`
+- `/sources/boot.wim` → `BootPro/Images/<digest>/boot.wim`
 
-## Existing Ventoy compatibility path
+The digest folder prevents collisions between different ISO versions. The
+staging code refuses to overwrite an existing payload folder and verifies
+file data while copying. It never partitions, formats, mounts, or writes to
+any disk other than the already-mounted destination directory explicitly
+selected by the application.
 
-For users who already have a Ventoy USB, BootPro can manage its mounted data partition without installing or updating the Ventoy bootloader. The manager copies ISO files only after confirmation, uses exclusive/non-overwriting destination creation, writes to a temporary non-ISO filename, reads the copy back to verify SHA-256, and then renames it to the final ISO filename. A collision produces a numbered filename; existing files are not replaced. This interoperates with the user's already-installed Ventoy runtime and does not redistribute Ventoy code or binaries.
+## Firmware-specific boot handoff
 
-In this mode, Ventoy—not BootPro—provides the actual ISO boot. Ventoy's normal mode emulates the ISO as virtual optical media; its WIMBOOT mode is a fallback for official Windows ISO files if normal mode has a firmware compatibility issue. The motherboard firmware still selects UEFI or Legacy boot mode. BootPro cannot switch that mode from GRUB.
+The active firmware mode is determined by how the motherboard starts the USB.
+GRUB cannot convert a UEFI boot into Legacy BIOS or the reverse.
 
-## Current safe preflight implementation
+### Legacy BIOS
 
-BootPro now includes a read-only ISO-9660 inspector. It checks for the Windows setup file layout (`BOOTMGR`, `BOOT/BCD`, `SOURCES/BOOT.WIM`, and `EFI/BOOT/BOOTX64.EFI`), validates the El Torito boot catalog entries, and can report a SHA-256 digest. The desktop manager exposes this through **Inspect selected ISO**. This confirms media structure only; it does not prove that a given firmware can boot the image and does not launch Windows Setup.
+The intended path is GRUB2's BIOS-only `linux16` + `initrd16` interface:
+GRUB reads the staged FAT32 files and passes them to wimboot as named CPIO
+entries (`bootmgr`, `BCD`, `boot.sdi`, and `boot.wim`). This avoids asking
+iPXE BIOS to read a local filesystem; upstream iPXE does not provide general
+local-disk filesystem access in BIOS mode.
 
-Windows-named ISO entries in the GRUB preview menu explicitly report that the Windows boot backend is not installed. They are no longer shown with a misleading generic loopback action.
+This exact Windows handoff is not yet integrated into the production GRUB
+configuration and is not yet validated against a real Windows boot.wim.
 
-## Non-destructive requirements
+### UEFI x64
 
-The Windows backend must:
-1. Keep the original ISO byte-for-byte unchanged.
-2. Never run DiskPart, format, clean, partition, convert, or equivalent disk-writing commands.
-3. Never automatically convert a target disk from MBR to GPT or GPT to MBR.
-4. Keep all ISO files and user data on the USB unchanged.
-5. On setup failure, provide a documented restart path to the BootPro menu. If the alternate firmware mode is needed, explain that the user must select the corresponding USB entry in firmware boot selection.
-6. Treat Secure Boot as a separate compatibility requirement; do not silently disable it or bypass signature validation.
+The intended path is GRUB2 → local iPXE EFI → generated
+`BootPro/bootpro.ipxe` menu → wimboot. The iPXE build is pinned to source
+commit `12798ec29aa8a64d8675c4378b99f5fe28447afb` (iPXE v2.0.0). Its EFI
+configuration includes the upstream `DOWNLOAD_PROTO_FILE` local filesystem
+protocol. The bootstrap script chains to the local FAT32 menu, and the menu
+uses `file://` URIs to load the staged payload and wimboot. It emits no
+network boot commands.
 
-## Dependency and licensing gate
+A dedicated QEMU + OVMF integration test is being added to prove that the
+iPXE EFI binary can chain a local script and read a file from the FAT32 boot
+volume. Passing this test proves local-file access only; it does not prove
+that a Windows image boots.
 
-Ventoy is GPL-3.0. Its source or binaries must not be copied, linked, or redistributed in BootPro until the project license and distribution model have been explicitly reconciled with GPL-3.0 obligations. Ventoy's documented WIMBOOT image also contains Windows boot files extracted from Windows installation media; BootPro must not redistribute those Microsoft files as a bundled proprietary asset.
+## wimboot version and behavior
 
-BootPro's existing-Ventoy compatibility mode does not bundle or invoke Ventoy's installer; it only writes ISO data files to a mounted volume the user selected. A future native boot backend must use one of these approaches:
-- a separately packaged, license-compatible backend with complete notices and source obligations; or
-- a user-supplied backend artifact whose provenance, integrity, and license are checked before use.
+BootPro pins the official iPXE wimboot v2.9.0 release. The binary SHA-256 is:
 
-No third-party binary is to be downloaded and executed implicitly by the installer.
+`5f067ccdc4d084d5bf77b6c853bd0f8402dfc2b4cd1b103d358993ae97fae8e3`
 
-## Acceptance tests before calling this feature complete
+The fetch script refuses a binary whose hash differs and also downloads the
+matching source archive. wimboot's documented virtual filesystem exposes the
+named BCD, SDI, and WIM files at the paths expected by Windows Boot Manager.
+On UEFI it can extract `bootmgfw.efi` from the supplied WIM and automatically
+patch the BCD's executable paths. Version 2.9.0 also added extraction of
+`boot.stl`, required for Windows 11 24H2 and newer boot images.
 
-- Test Windows 10 and Windows 11 official ISO images on UEFI and, where supported, Legacy BIOS.
-- Verify ISO hashes before and after boot.
-- Verify both firmware paths on physical hardware, not only a VM.
-- Test Secure Boot enabled and disabled, documenting exact supported behavior.
-- Confirm setup failure/restart returns to BootPro without modifying the USB or target disk.
-- Confirm the backend does not expose disk-write operations.
-- Keep automated tests and physical-hardware test results separate in release notes.
+References:
+- https://ipxe.org/wimboot
+- https://ipxe.org/appnote/wimboot_architecture
+- https://github.com/ipxe/wimboot/releases/tag/v2.9.0
+- https://github.com/ipxe/ipxe/blob/v2.0.0/src/config/general.h
 
-Until these conditions pass, Windows ISO boot must remain explicitly marked as not implemented.
+## Windows Setup source files after WinPE starts
+
+Booting `boot.wim` only starts WinPE. It does not by itself make the original
+ISO's installation files visible to WinPE. Windows Setup still needs the
+complete installation source, including `setup.exe` and the required
+`sources` files.
+
+The next stage must implement and test one local-only method to expose the
+unchanged ISO's contents to WinPE. The current options under investigation are:
+
+1. Create a verified expanded installation-source directory on the NTFS data
+   partition while retaining the original ISO unchanged. This costs additional
+   USB space but avoids relying on an unsigned virtual-CD driver.
+2. Provide a separately packaged and license-compliant ISO virtual-drive
+   driver, with a documented signature and compatibility story.
+
+No method is to be claimed as working until Windows 10 and Windows 11 Setup
+actually launch from WinPE and can read the complete source files.
+
+## GPT, MBR, and safety rules
+
+- UEFI boot is the supported Windows 11 installation path and requires a GPT
+  target disk for the normal supported installation.
+- Legacy BIOS boot is available only where the hardware supports it. Windows
+  11 in Legacy BIOS + MBR is not an officially supported configuration.
+- BootPro reports the active firmware mode. To switch modes, the user must
+  restart and choose the other USB boot entry in firmware setup/boot menu.
+- BootPro must not run DiskPart `clean`, `format`, `convert`, `bcdboot`,
+  or equivalent target-disk modification commands.
+- The Windows Setup environment itself has its own disk tools. BootPro cannot
+  prevent a user from manually changing disks inside Windows Setup; the
+  BootPro boot/staging code must not initiate such operations.
+- Secure Boot is not supported in v1. No TPM, Secure Boot, or Windows 11
+  hardware requirement bypasses are permitted.
+
+## Current implementation status
+
+Implemented:
+- Read-only ISO-9660 Windows media inspection.
+- Read-only discovery of mounted removable USB partitions.
+- UI selection limited to mounted FAT32 partitions on USB devices.
+- Safe extraction of the four wimboot inputs to a unique folder on FAT32.
+- Local-only iPXE menu generator with filename/metadata sanitization.
+- Pinned iPXE and wimboot build/fetch scripts and QEMU test foundations.
+
+Not complete:
+- Production GRUB Windows menu entries and firmware-specific wimboot handoff.
+- QEMU boot using a real Windows 10/11 `boot.wim`.
+- WinPE access to the complete installation source on NTFS.
+- Automatic Windows Setup launch and clean return/reboot behavior.
+- Final MBR USB partition table, FAT32/NTFS formatter, USB-only two-confirmation
+  installer, non-destructive updater, and physical hardware testing.
+
+Until all missing items pass, BootPro must be described as a development
+preview, not a finished multiboot installer.
