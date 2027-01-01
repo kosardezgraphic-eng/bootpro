@@ -2,6 +2,7 @@ from io import BytesIO
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import pycdlib
 
@@ -65,10 +66,14 @@ class WindowsBootStageTests(unittest.TestCase):
                 "BOOTDATA", "ntfs", 8 * 1024**3,
             )
 
-            result = stage_windows_boot_payload(
-                iso, boot_partition, custom_boot_wim=custom_wim,
-                boot_data_partition=data_partition,
-            )
+            with patch(
+                "bootpro.boot.windows_stage.list_removable_partitions",
+                return_value=[boot_partition, data_partition],
+            ):
+                result = stage_windows_boot_payload(
+                    iso, boot_partition, custom_boot_wim=custom_wim,
+                    boot_data_partition=data_partition,
+                )
 
             self.assertEqual(iso.read_bytes(), original)
             self.assertEqual(len(result.files), 4)
@@ -118,15 +123,19 @@ class WindowsBootStageTests(unittest.TestCase):
                 "/dev/sdb", "Test USB", "/dev/sdb2", data_root,
                 "BOOTDATA", "ntfs", 8 * 1024**3,
             )
-            first = stage_windows_boot_payload(
-                iso, boot_partition, custom_boot_wim=custom_wim,
-                boot_data_partition=data_partition,
-            )
-            with self.assertRaises(WindowsBootStageError):
-                stage_windows_boot_payload(
+            with patch(
+                "bootpro.boot.windows_stage.list_removable_partitions",
+                return_value=[boot_partition, data_partition],
+            ):
+                first = stage_windows_boot_payload(
                     iso, boot_partition, custom_boot_wim=custom_wim,
                     boot_data_partition=data_partition,
                 )
+                with self.assertRaises(WindowsBootStageError):
+                    stage_windows_boot_payload(
+                        iso, boot_partition, custom_boot_wim=custom_wim,
+                        boot_data_partition=data_partition,
+                    )
             self.assertTrue((first.destination_root / "boot.wim").is_file())
 
 
