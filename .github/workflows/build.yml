@@ -51,12 +51,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y grub-common grub-efi-amd64-bin dosfstools mtools qemu-system-x86 ovmf
       - name: Build standalone UEFI x64 application
-        run: ./scripts/build-uefi.sh
+        run: bash scripts/build-uefi.sh
       - name: Run source-level stage-one tests
         run: |
-          python3 -m unittest tests/test_uefi_stage1.py -v
+          python3 -m unittest discover -s tests -p 'test_uefi_stage1.py' -v
       - name: Boot removable-media image in QEMU + OVMF
-        run: ./scripts/test-uefi-qemu.sh
+        run: bash scripts/test-uefi-qemu.sh
       - name: Upload UEFI stage-one artifact
         uses: actions/upload-artifact@v4
         with:
