@@ -50,11 +50,11 @@ TEXT = {
         "disk": "فلش USB (فقط شناسایی)",
         "mode_info": (
             "حالت UEFI/GPT یا Legacy/MBR را Firmware سیستم تعیین می‌کند؛ BootPro فقط حالت فعلی را تشخیص می‌دهد. "
-            "این نسخه ISO ویندوز را بررسی می‌کند، اما هنوز موتور واقعی بوت Windows Setup را ندارد."
+            "اگر فلش از قبل Ventoy داشته باشد، می‌توانید ISO را بدون فرمت به آن کپی کنید؛ بوت ISO را خود Ventoy انجام می‌دهد."
         ),
         "count": "تعداد فایل‌های ISO: {}",
         "empty": "پوشه ISO را انتخاب کنید یا فلش را برای مشاهده فایل‌ها اسکن کنید.",
-        "safe": "نسخه آزمایشی: شناسایی دیسک فقط‌خواندنی است؛ هیچ دیسکی پاک، فرمت یا پارتیشن‌بندی نمی‌شود.",
+        "safe": "هیچ دیسکی پاک، فرمت یا پارتیشن‌بندی نمی‌شود. کپی ISO فقط با تأیید شما انجام می‌شود و فایل موجود بازنویسی نخواهد شد.",
         "no_disks": "فلش USB شناسایی نشد.",
     },
     "en": {
@@ -88,11 +88,11 @@ TEXT = {
         "disk": "USB device (read-only detection)",
         "mode_info": (
             "The system firmware determines UEFI/GPT or Legacy/MBR boot mode; BootPro only detects the active mode. "
-            "This preview can inspect Windows ISO files but does not yet boot Windows Setup."
+            "If the USB already has Ventoy installed, BootPro can copy ISOs without formatting; Ventoy performs the actual boot."
         ),
         "count": "ISO files: {}",
         "empty": "Choose an ISO folder or scan a USB device to list its files.",
-        "safe": "Preview build: device detection is read-only. No disk is erased, formatted, or partitioned.",
+        "safe": "No disk is erased, formatted, or partitioned. ISO copying requires your confirmation and never overwrites an existing file.",
         "no_disks": "No USB devices detected.",
     },
 }
