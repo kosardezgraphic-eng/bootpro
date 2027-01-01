@@ -87,9 +87,14 @@ def _namespace_index(iso: pycdlib.PyCdlib, namespace: str) -> dict[str, str]:
 
 
 def resolve_windows_boot_files(
-    iso: pycdlib.PyCdlib,
+    iso: pycdlib.PyCdlib, *, require_all: bool = True
 ) -> tuple[str, dict[str, str], dict[str, int]]:
-    """Select the best filesystem namespace and resolve required boot files."""
+    """Select the best namespace and resolve Windows boot files.
+
+    Inspection may request partial results for non-Windows ISO images. Staging
+    requires all four files and therefore uses the default strict mode.
+    """
+    best: tuple[str, dict[str, str], dict[str, int]] | None = None
     last_error: Exception | None = None
     for namespace in _namespace_order(iso):
         try:
@@ -98,15 +103,20 @@ def resolve_windows_boot_files(
                 wanted: index.get(_normalise_iso_path(wanted))
                 for wanted in _REQUIRED_PATHS
             }
-            if not all(paths.values()):
-                continue
+            resolved = {key: value for key, value in paths.items() if value}
             sizes: dict[str, int] = {}
-            for wanted, actual_path in paths.items():
+            for wanted, actual_path in resolved.items():
                 extents = iso.get_file_byte_extents(**{namespace: actual_path})
                 sizes[wanted] = sum(length for _offset, length in extents)
-            return namespace, {key: value for key, value in paths.items() if value}, sizes
+            candidate = (namespace, resolved, sizes)
+            if best is None or len(resolved) > len(best[1]):
+                best = candidate
+            if len(resolved) == len(_REQUIRED_PATHS):
+                return candidate
         except Exception as exc:
             last_error = exc
+    if best is not None and not require_all:
+        return best
     if last_error is not None:
         raise IsoInspectionError(f"Unable to inspect Windows boot files: {last_error}") from last_error
     raise IsoInspectionError(
@@ -195,7 +205,7 @@ def inspect_windows_iso(
 
         udf = iso.has_udf()
         joliet = iso.has_joliet()
-        namespace, resolved, _sizes = resolve_windows_boot_files(iso)
+        namespace, resolved, _sizes = resolve_windows_boot_files(iso, require_all=False)
         has_bootmgr = "bootmgr" in resolved
         has_bcd = "boot/bcd" in resolved
         has_sdi = "boot/boot.sdi" in resolved
