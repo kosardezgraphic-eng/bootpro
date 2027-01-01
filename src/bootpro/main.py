@@ -11,13 +11,20 @@ from PySide6.QtWidgets import (
 
 from bootpro import __version__
 from bootpro.core.disks import list_removable_disks
-from bootpro.core.iso import scan_iso_files
+from bootpro.core.iso import IsoEntry, scan_iso_files
+from bootpro.boot.windows_iso import IsoInspectionError, inspect_windows_iso
 
 
 TEXT = {
     "fa": {
         "title": "مدیریت فلش چندبوتی BootPro",
         "scan": "اسکن ISOها",
+        "inspect": "بررسی ISO انتخاب‌شده",
+        "inspect_none": "ابتدا یک فایل ISO را انتخاب کنید.",
+        "inspect_error": "بررسی فایل ناموفق بود: {}",
+        "inspect_result": "نتیجه بررسی فقط‌خواندنی ISO",
+        "yes": "بله",
+        "no": "خیر",
         "folder": "انتخاب پوشه ISO",
         "refresh": "بروزرسانی فلش‌ها",
         "disk": "فلش USB (فقط شناسایی)",
@@ -33,6 +40,12 @@ TEXT = {
     "en": {
         "title": "BootPro Multiboot USB Manager",
         "scan": "Scan ISO files",
+        "inspect": "Inspect selected ISO",
+        "inspect_none": "Select an ISO file first.",
+        "inspect_error": "ISO inspection failed: {}",
+        "inspect_result": "Read-only ISO inspection result",
+        "yes": "Yes",
+        "no": "No",
         "folder": "Choose ISO folder",
         "refresh": "Refresh USB devices",
         "disk": "USB device (read-only detection)",
@@ -53,6 +66,7 @@ class BootProWindow(QMainWindow):
         super().__init__()
         self.language = "fa"
         self.iso_root: Path | None = None
+        self.iso_entries: list[IsoEntry] = []
         self.setMinimumSize(760, 520)
 
         root = QWidget()
@@ -98,8 +112,11 @@ class BootProWindow(QMainWindow):
         self.folder_button.clicked.connect(self.choose_folder)
         self.scan_button = QPushButton()
         self.scan_button.clicked.connect(self.scan_folder)
+        self.inspect_button = QPushButton()
+        self.inspect_button.clicked.connect(self.inspect_selected_iso)
         actions.addWidget(self.folder_button)
         actions.addWidget(self.scan_button)
+        actions.addWidget(self.inspect_button)
         layout.addLayout(actions)
 
         self.iso_list = QListWidget()
@@ -122,6 +139,7 @@ class BootProWindow(QMainWindow):
         self.refresh_button.setText(self.t("refresh"))
         self.folder_button.setText(self.t("folder"))
         self.scan_button.setText(self.t("scan"))
+        self.inspect_button.setText(self.t("inspect"))
         self.count_label.setText(self.t("count").format(self.iso_list.count()))
         direction = (
             Qt.LayoutDirection.RightToLeft
@@ -161,11 +179,42 @@ class BootProWindow(QMainWindow):
             QMessageBox.information(self, self.t("title"), self.t("empty"))
             return
         entries = scan_iso_files(self.iso_root)
+        self.iso_entries = entries
         self.iso_list.clear()
         for item in entries:
             size_gib = item.size_bytes / (1024 ** 3)
             self.iso_list.addItem(f"{item.relative_path}  ({size_gib:.2f} GiB)")
         self.count_label.setText(self.t("count").format(len(entries)))
+
+    def inspect_selected_iso(self) -> None:
+        row = self.iso_list.currentRow()
+        if row < 0 or row >= len(self.iso_entries):
+            QMessageBox.information(self, self.t("title"), self.t("inspect_none"))
+            return
+        entry = self.iso_entries[row]
+        try:
+            report = inspect_windows_iso(entry.path)
+        except (IsoInspectionError, OSError) as exc:
+            QMessageBox.warning(
+                self, self.t("inspect_result"), self.t("inspect_error").format(exc)
+            )
+            return
+
+        yes, no = self.t("yes"), self.t("no")
+        status = yes if report.is_windows_installer else no
+        lines = [
+            f"ISO: {report.path.name}",
+            f"Windows installer structure: {status}",
+            f"UEFI x64 boot files + catalog: {yes if report.uefi_x64_ready else no}",
+            f"Legacy BIOS boot catalog: {yes if report.legacy_bios_ready else no}",
+            f"BOOT/BCD: {yes if report.boot_bcd else no}",
+            f"SHA-256: {report.sha256}",
+            "",
+            *report.notes,
+            "",
+            "Safety: source ISO opened read-only; no disk or partition operation was performed.",
+        ]
+        QMessageBox.information(self, self.t("inspect_result"), "\n".join(lines))
 
 
 def main() -> None:
