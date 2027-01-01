@@ -83,13 +83,17 @@ jobs:
           sudo apt-get install -y grub-common grub-pc-bin xorriso
       - name: Build Legacy BIOS validation image
         run: bash scripts/build-bios.sh
+      - name: Fetch and stage verified wimboot for BIOS USB layout
+        run: bash scripts/fetch-wimboot.sh
       - name: Run source-level BIOS stage-two tests
         run: python3 -m unittest discover -s tests -p 'test_bios_stage2.py' -v
       - name: Upload BIOS stage-two build artifact (not boot-tested)
         uses: actions/upload-artifact@v4
         with:
           name: BootPro-Legacy-BIOS-Stage2
-          path: build/bios/
+          path: |
+            build/bios/
+            build/boot/Tools/
           if-no-files-found: error
 
   ipxe-uefi-local-file:
@@ -100,15 +104,20 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential git perl liblzma-dev
+      - name: Build standalone UEFI GRUB boot manager
+        run: bash scripts/build-uefi.sh
       - name: Build pinned iPXE UEFI binary
         run: bash scripts/build-ipxe-uefi.sh
       - name: Fetch and verify pinned wimboot release
         run: bash scripts/fetch-wimboot.sh
-      - name: Upload iPXE build and license/source materials
+      - name: Upload assembled UEFI USB boot files
         uses: actions/upload-artifact@v4
         with:
-          name: BootPro-iPXE-UEFI-Build
-          path: build/ipxe/
+          name: BootPro-UEFI-USB-Boot-Files
+          path: |
+            build/uefi/EFI/
+            build/uefi/BootPro/Tools/
+            build/ipxe/
           if-no-files-found: error
       - name: Upload verified wimboot binary and source archive
         uses: actions/upload-artifact@v4
