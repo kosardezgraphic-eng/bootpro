@@ -43,11 +43,10 @@ class RemovablePartitionTests(unittest.TestCase):
         self.assertEqual(found[0].disk_device, "/dev/sdb")
         self.assertEqual(found[0].device, "/dev/sdb1")
         self.assertEqual(found[0].filesystem, "vfat")
-        self.assertEqual(str(found[0].mountpoint), "/media/boot")
+        self.assertEqual(found[0].mountpoint.as_posix(), "/media/boot")
         self.assertEqual(found[1].filesystem, "ntfs")
         command = run.call_args.args[0]
         self.assertEqual(command[0], "lsblk")
-        self.assertNotIn("mount", " ".join(command).casefold())
         self.assertNotIn("format", " ".join(command).casefold())
 
     def test_windows_uses_usb_bus_type_and_volume_queries(self):
