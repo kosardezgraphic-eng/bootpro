@@ -102,14 +102,19 @@ def stage_windows_boot_payload(
     # Hash the entire source first. The digest gives each ISO a stable,
     # collision-resistant destination folder without changing the ISO.
     iso_digest = _hash_file(source)
-    target = root / "BootPro" / "Images" / iso_digest[:16]
+    bootpro_dir = root / "BootPro"
+    images_dir = bootpro_dir / "Images"
+    # Do not follow pre-existing symlinks/junctions outside the selected volume.
+    if bootpro_dir.is_symlink() or images_dir.is_symlink():
+        raise WindowsBootStageError("Destination path contains a symbolic link")
+    target = images_dir / iso_digest[:16]
     if target.exists():
         raise WindowsBootStageError(
             "A payload folder for this ISO already exists; refusing to overwrite it"
         )
 
+    source_stat_before = source.stat()
     with source.open("rb") as image:
-        pvd = image.read(SECTOR_SIZE * 0 + SECTOR_SIZE)
         image.seek(16 * SECTOR_SIZE)
         pvd = image.read(SECTOR_SIZE)
         if len(pvd) != SECTOR_SIZE or pvd[0] != 1 or pvd[1:6] != b"CD001" or pvd[6] != 1:
@@ -168,6 +173,17 @@ def stage_windows_boot_payload(
                     child.unlink(missing_ok=True)
             target.rmdir()
             raise
+
+    source_stat_after = source.stat()
+    if (
+        source_stat_before.st_size != source_stat_after.st_size
+        or source_stat_before.st_mtime_ns != source_stat_after.st_mtime_ns
+    ):
+        for child in target.iterdir():
+            if child.is_file():
+                child.unlink(missing_ok=True)
+        target.rmdir()
+        raise WindowsBootStageError("Source ISO changed while staging was in progress")
 
     return WindowsBootStageResult(
         iso_sha256=iso_digest,
