@@ -50,7 +50,7 @@ def _make_iso(path: Path) -> None:
     catalog = sectors[19]
     validation = bytearray(32)
     validation[0] = 1
-    validation[30:32] = b"\x55\\xaa"
+    validation[30:32] = b"\x55\xaa"
     total = sum(
         int.from_bytes(validation[i:i + 2], "little")
         for i in range(0, 32, 2)
