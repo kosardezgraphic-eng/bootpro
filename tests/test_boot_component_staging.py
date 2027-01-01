@@ -43,7 +43,7 @@ class BootComponentStagingTests(unittest.TestCase):
     def test_direct_iso_decision_does_not_claim_windows_boot_success(self):
         doc = (ROOT / "docs/architecture-decision-direct-iso.md").read_text(encoding="utf-8")
         self.assertIn("not a supported handoff", doc)
-        self.assertIn("not proof of Windows Setup boot", doc)
+        self.assertIn("This is not proof of Windows Setup boot", doc)
         self.assertIn("original ISO remains unchanged", doc)
 
 
