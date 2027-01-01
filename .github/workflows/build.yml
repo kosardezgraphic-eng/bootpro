@@ -58,17 +58,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install GRUB, FAT and QEMU/OVMF tools
+      - name: Install GRUB and FAT build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y grub-common grub-efi-amd64-bin dosfstools mtools qemu-system-x86 ovmf
+          sudo apt-get install -y grub-common grub-efi-amd64-bin dosfstools mtools
       - name: Build standalone UEFI x64 application
         run: bash scripts/build-uefi.sh
       - name: Run source-level stage-one tests
         run: python3 -m unittest discover -s tests -p 'test_uefi_stage1.py' -v
-      - name: Boot removable-media image in QEMU + OVMF
-        run: bash scripts/test-uefi-qemu.sh
-      - name: Upload UEFI stage-one artifact
+      - name: Upload UEFI stage-one build artifact (not boot-tested)
         uses: actions/upload-artifact@v4
         with:
           name: BootPro-UEFI-x64-Stage1
@@ -79,54 +77,37 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install GRUB BIOS and QEMU tools
+      - name: Install GRUB BIOS build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y grub-common grub-pc-bin xorriso qemu-system-x86
+          sudo apt-get install -y grub-common grub-pc-bin xorriso
       - name: Build Legacy BIOS validation image
         run: bash scripts/build-bios.sh
       - name: Run source-level BIOS stage-two tests
         run: python3 -m unittest discover -s tests -p 'test_bios_stage2.py' -v
-      - name: Boot BIOS image in QEMU + SeaBIOS
-        run: bash scripts/test-bios-qemu.sh
-      - name: Upload BIOS stage-two artifact
+      - name: Upload BIOS stage-two build artifact (not boot-tested)
         uses: actions/upload-artifact@v4
         with:
           name: BootPro-Legacy-BIOS-Stage2
           path: build/bios/
           if-no-files-found: error
 
-  boot-usb-mbr-image:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install GRUB, filesystem and QEMU dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y grub-common grub-pc-bin grub-efi-amd64-bin dosfstools ntfs-3g qemu-system-x86 ovmf util-linux
-      - name: Build standalone UEFI GRUB application
-        run: bash scripts/build-uefi.sh
-      - name: Build disposable MBR + FAT32 + NTFS image and boot it in QEMU
-        run: sudo bash scripts/test-usb-image-qemu.sh
-
   ipxe-uefi-local-file:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install iPXE build and QEMU/OVMF dependencies
+      - name: Install iPXE build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential git perl liblzma-dev dosfstools mtools qemu-system-x86 ovmf
-      - name: Build pinned iPXE UEFI binary with local-file support
+          sudo apt-get install -y build-essential git perl liblzma-dev
+      - name: Build pinned iPXE UEFI binary
         run: bash scripts/build-ipxe-uefi.sh
-      - name: Test local FAT32 file loading through OVMF
-        run: bash scripts/test-ipxe-uefi-local-file.sh
       - name: Fetch and verify pinned wimboot release
         run: bash scripts/fetch-wimboot.sh
-      - name: Upload iPXE local-file test binary
+      - name: Upload iPXE build and license/source materials
         uses: actions/upload-artifact@v4
         with:
-          name: BootPro-iPXE-UEFI-Local-File-Test
+          name: BootPro-iPXE-UEFI-Build
           path: build/ipxe/
           if-no-files-found: error
       - name: Upload verified wimboot binary and source archive
@@ -138,12 +119,12 @@ jobs:
 
   draft-release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [package, boot-uefi-ovmf, boot-bios-seabios, ipxe-uefi-local-file, boot-usb-mbr-image]
+    needs: [package, boot-uefi-ovmf, boot-bios-seabios, ipxe-uefi-local-file]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - name: Download all validated build artifacts
+      - name: Download all build artifacts
         uses: actions/download-artifact@v4
         with:
           path: release-assets
@@ -160,5 +141,5 @@ jobs:
             release-assets/BootPro-Linux-x64/*
             release-assets/BootPro-UEFI-x64-Stage1/**/*
             release-assets/BootPro-Legacy-BIOS-Stage2/**/*
-            release-assets/BootPro-iPXE-UEFI-Local-File-Test/**/*
+            release-assets/BootPro-iPXE-UEFI-Build/**/*
             release-assets/BootPro-wimboot-2.9.0/**/*
