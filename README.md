@@ -4,6 +4,31 @@ Cross-platform multiboot USB project for Windows and Linux.
 
 > **Development status:** early foundation / preview. This branch provides a bilingual desktop shell, ISO discovery, read-only removable-device inventory and starter GRUB menu generation. It is not yet a production-ready multiboot USB builder.
 
+
+## Native Windows ISO boot-payload staging
+
+BootPro no longer requires Ventoy for the new native staging workflow. The
+desktop manager can identify mounted USB partitions using read-only system
+queries, show the disk and partition identity, and copy the Windows PE boot
+inputs to a selected FAT32 partition. It does not format or partition USB
+devices.
+
+The staging operation copies `bootmgr`, `boot/BCD`, `boot/boot.sdi`, and
+`sources/boot.wim` into a content-addressed folder under
+`BootPro/Images/<ISO-SHA256-prefix>/`. The source ISO remains unchanged.
+Only mounted FAT32 partitions on devices identified by the OS as USB are
+offered in the application.
+
+**This is an intermediate capability, not a finished Windows installer.**
+The GRUB → wimboot handoff still needs separate BIOS/UEFI implementation and
+testing. WinPE must also be able to locate the original installation files
+on the NTFS data partition before Setup can be launched. See
+[`docs/windows-iso-staging.md`](docs/windows-iso-staging.md).
+
+No operation in the current staging code formats, partitions, converts, or
+writes to an internal disk. The final USB installer and updater are not
+available yet.
+
 ## Windows ISO boot behavior and firmware mode
 
 This preview does not boot Windows Setup from BootPro's own GRUB menu. The currently usable Windows installation route is the **existing Ventoy USB compatibility** described below; Ventoy supplies the actual ISO boot engine.
