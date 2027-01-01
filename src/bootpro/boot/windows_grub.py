@@ -43,7 +43,14 @@ def render_bios_windows_entry(entry: BiosWindowsEntry) -> str:
         "        sleep 4",
         "    fi",
         "}",
-    ])
+    ]
+    identity = entry.title.casefold().replace("_", " ").replace("-", " ")
+    if "windows 11" in identity or "win11" in identity.replace(" ", ""):
+        lines[2:2] = [
+            '    echo "Warning: Windows 11 Legacy BIOS + MBR is not officially supported."',
+            "    sleep 5",
+        ]
+    return "\\n".join(lines)
 
 
 def render_bios_windows_menu(entries: list[BiosWindowsEntry]) -> str:
