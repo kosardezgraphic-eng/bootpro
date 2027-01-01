@@ -35,6 +35,7 @@ make -C "$IPXE_DIR/src" bin-x86_64-efi/ipxe.efi \
   EMBED="$ROOT/boot/uefi/ipxe-bootstrap.ipxe"
 
 install -m 0644 "$IPXE_DIR/src/bin-x86_64-efi/ipxe.efi" "$OUT/BOOTX64.EFI"
+make -C "$IPXE_DIR/src" bin-x86_64-efi/ipxe.efi.licence > "$OUT/BUILD-LICENCE.txt"
 git -C "$IPXE_DIR" archive --format=tar.gz --prefix="ipxe-2.0.0/" "$IPXE_COMMIT" > "$OUT/ipxe-2.0.0-source.tar.gz"
 printf '%s\n' "iPXE source commit: $IPXE_COMMIT" > "$OUT/BUILD-INFO.txt"
 echo "Built local-file-test iPXE EFI application: $OUT/BOOTX64.EFI"
