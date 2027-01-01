@@ -25,7 +25,7 @@ class BiosWindowsMenuTests(unittest.TestCase):
         ])
         self.assertIn('menuentry "Windows 10"', config)
         self.assertIn('menuentry "Windows 11"', config)
-        self.assertIn("insmod cpio", config)
+        self.assertIn("insmod linux16", config)
 
     def test_rejects_invalid_digest(self):
         with self.assertRaises(ValueError):
