@@ -48,10 +48,10 @@ protocol. The bootstrap script chains to the local FAT32 menu, and the menu
 uses `file:/` URIs to load the staged payload and wimboot. It emits no
 network boot commands.
 
-The QEMU + OVMF smoke test to prove that the
-iPXE EFI binary can chain a local script and read a file from the FAT32 boot
-volume. Passing this test proves local-file access only; it does not prove
-that a Windows image boots.
+The OVMF test `scripts/test-uefi-ipxe-qemu.sh` exercises the complete local
+handoff: GRUB finds and starts the iPXE EFI binary, iPXE chains the local menu,
+and iPXE reads a test file from the FAT32 EFI filesystem. This proves only the
+GRUB-to-iPXE local-file handoff; it does not prove that a Windows image boots.
 
 ## wimboot version and behavior
 
