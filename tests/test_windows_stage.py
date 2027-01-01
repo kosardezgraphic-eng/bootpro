@@ -9,6 +9,7 @@ from bootpro.boot.windows_stage import (
     WindowsBootStageError,
     stage_windows_boot_payload,
 )
+from bootpro.core.disks import BootPartition
 
 
 SECTOR = 2048
@@ -51,8 +52,23 @@ class WindowsBootStageTests(unittest.TestCase):
             original = iso.read_bytes()
             destination = root / "fat32"
             destination.mkdir()
+            data_root = root / "bootdata"
+            data_root.mkdir()
+            custom_wim = root / "custom-boot.wim"
+            custom_wim.write_bytes(b"MSWIM\\x00\\x00\\x00" + b"BootPro customized WinPE")
+            boot_partition = BootPartition(
+                "/dev/sdb", "Test USB", "/dev/sdb1", destination,
+                "BOOT", "vfat", 128 * 1024 * 1024,
+            )
+            data_partition = BootPartition(
+                "/dev/sdb", "Test USB", "/dev/sdb2", data_root,
+                "BOOTDATA", "ntfs", 8 * 1024**3,
+            )
 
-            result = stage_windows_boot_payload(iso, destination)
+            result = stage_windows_boot_payload(
+                iso, boot_partition, custom_boot_wim=custom_wim,
+                boot_data_partition=data_partition,
+            )
 
             self.assertEqual(iso.read_bytes(), original)
             self.assertEqual(len(result.files), 4)
@@ -66,8 +82,20 @@ class WindowsBootStageTests(unittest.TestCase):
             self.assertIn("item win1 Install windows.iso (GPT / UEFI)", result.ipxe_menu.read_text())
             self.assertIn("linux16 /BootPro/Tools/wimboot", result.bios_menu.read_text())
             self.assertTrue((result.destination_root / "metadata.json").is_file())
+            self.assertEqual(
+                (result.destination_root / "boot.wim").read_bytes(),
+                custom_wim.read_bytes(),
+            )
+            self.assertEqual(
+                (data_root / "ISO" / iso.name).read_bytes(), original
+            )
             for item in result.files:
-                self.assertEqual(item.destination.read_bytes(), expected[item.source_path])
+                expected_bytes = (
+                    custom_wim.read_bytes()
+                    if item.destination.name == "boot.wim"
+                    else expected[item.source_path]
+                )
+                self.assertEqual(item.destination.read_bytes(), expected_bytes)
                 self.assertEqual(len(item.sha256), 64)
 
     def test_refuses_to_overwrite_existing_payload_folder(self):
@@ -77,9 +105,27 @@ class WindowsBootStageTests(unittest.TestCase):
             make_iso(iso)
             destination = root / "fat32"
             destination.mkdir()
-            first = stage_windows_boot_payload(iso, destination)
+            data_root = root / "bootdata"
+            data_root.mkdir()
+            custom_wim = root / "custom-boot.wim"
+            custom_wim.write_bytes(b"MSWIM\\x00\\x00\\x00" + b"custom")
+            boot_partition = BootPartition(
+                "/dev/sdb", "Test USB", "/dev/sdb1", destination,
+                "BOOT", "vfat", 128 * 1024 * 1024,
+            )
+            data_partition = BootPartition(
+                "/dev/sdb", "Test USB", "/dev/sdb2", data_root,
+                "BOOTDATA", "ntfs", 8 * 1024**3,
+            )
+            first = stage_windows_boot_payload(
+                iso, boot_partition, custom_boot_wim=custom_wim,
+                boot_data_partition=data_partition,
+            )
             with self.assertRaises(WindowsBootStageError):
-                stage_windows_boot_payload(iso, destination)
+                stage_windows_boot_payload(
+                    iso, boot_partition, custom_boot_wim=custom_wim,
+                    boot_data_partition=data_partition,
+                )
             self.assertTrue((first.destination_root / "boot.wim").is_file())
 
 
