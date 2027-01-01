@@ -57,7 +57,6 @@ def render_bios_windows_menu(entries: list[BiosWindowsEntry]) -> str:
         "insmod fat",
         "insmod ntfs",
         "insmod linux16",
-        "insmod cpio",
         'if [ "$grub_platform" != "pc" ]; then',
         '    echo "BootPro Legacy BIOS menu loaded outside BIOS mode."',
         "fi",
