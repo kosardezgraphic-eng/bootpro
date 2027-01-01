@@ -73,6 +73,7 @@ install -m 0644 "$ROOT/boot/bios/grub.cfg" "$MOUNT/boot/grub/grub.cfg"
 grub-install \
   --target=i386-pc \
   --boot-directory="$MOUNT/boot" \
+  --modules="normal configfile serial terminal part_msdos fat ntfs search search_fs_file linux16" \
   --recheck \
   --no-floppy \
   "$LOOP"
