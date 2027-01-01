@@ -106,8 +106,13 @@ timeout 35s qemu-system-x86_64 \
 QEMU_STATUS=$?
 set -e
 
-if grep -q "BOOTPRO_IPXE_LOCAL_MENU_OK" "$SERIAL_LOG" \
-  && grep -q "BOOTPRO_IPXE_LOCAL_FILE_OK" "$SERIAL_LOG"; then
+# iPXE's serial console can emit each byte twice under OVMF/QEMU.
+# Collapse adjacent duplicate characters before checking the deterministic markers.
+NORMALIZED_LOG="$WORK/qemu-serial-normalized.log"
+sed -E 's/(.)\\1/\\1/g' "$SERIAL_LOG" > "$NORMALIZED_LOG"
+
+if grep -q "BOOTPRO_IPXE_LOCAL_MENU_OK" "$NORMALIZED_LOG" \
+  && grep -q "BOOTPRO_IPXE_LOCAL_FILE_OK" "$NORMALIZED_LOG"; then
   echo "PASS: OVMF -> GRUB -> iPXE -> EFI local file read succeeded."
   echo "This is a boot-chain smoke test only; no Windows ISO or Setup was booted."
   exit 0
