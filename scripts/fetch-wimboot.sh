@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "\${BASH_SOURCE[0]}")/.." && pwd)"
-OUT="\${OUT_DIR:-$ROOT/build/boot/Tools}"
-WORK="\${WORK_DIR:-$ROOT/build/deps}"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+OUT="${OUT_DIR:-$ROOT/build/boot/Tools}"
+WORK="${WORK_DIR:-$ROOT/build/deps}"
 VERSION="v2.9.0"
 WIMBOOT_COMMIT="e5875648bd52a3b915ae54933d9adf8ac763baca"
 BINARY_SHA256="5f067ccdc4d084d5bf77b6c853bd0f8402dfc2b4cd1b103d358993ae97fae8e3"
