@@ -136,7 +136,7 @@ def _el_torito_entries(handle) -> tuple[bool, bool, bool]:
     ) & 0xFFFF
     valid = (
         validation[0] == 1
-        and validation[30:32] == b"\x55\\xaa"
+        and validation[30:32] == b"\x55\xaa"
         and checksum == 0
     )
     if not valid:
