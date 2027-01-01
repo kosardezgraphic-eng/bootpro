@@ -1,6 +1,9 @@
+from io import BytesIO
 import tempfile
 import unittest
 from pathlib import Path
+
+import pycdlib
 
 from bootpro.boot.windows_iso import IsoInspectionError, inspect_windows_iso
 
@@ -32,50 +35,26 @@ def _directory(extent: int, parent: int, children) -> bytes:
 
 
 def _make_iso(path: Path) -> None:
-    sectors = [bytearray(SECTOR) for _ in range(32)]
-    pvd = sectors[16]
-    pvd[0] = 1
-    pvd[1:6] = b"CD001"
-    pvd[6] = 1
-    pvd[156:190] = _record(b"\x00", 20, SECTOR, True)
-    br = sectors[17]
-    br[0] = 0
-    br[1:6] = b"CD001"
-    br[6] = 1
-    br[7:30] = b"EL TORITO SPECIFICATION"
-    br[71:75] = (19).to_bytes(4, "little")
-    sectors[18][0] = 255
-    sectors[18][1:6] = b"CD001"
-    sectors[18][6] = 1
-    catalog = sectors[19]
-    validation = bytearray(32)
-    validation[0] = 1
-    validation[30:32] = b"\x55\xaa"
-    total = sum(
-        int.from_bytes(validation[i:i + 2], "little")
-        for i in range(0, 32, 2)
-    ) & 0xFFFF
-    validation[28:30] = ((-total) & 0xFFFF).to_bytes(2, "little")
-    catalog[:32] = validation
-    catalog[32] = 0x88
-    catalog[64] = 0x91
-    catalog[65] = 0xEF
-    catalog[66:68] = (1).to_bytes(2, "little")
-    catalog[96] = 0x88
-
-    sectors[20][:] = _directory(20, 20, [
-        ("BOOT", 21, SECTOR, True),
-        ("SOURCES", 22, SECTOR, True),
-        ("EFI", 23, SECTOR, True),
-        ("BOOTMGR;1", 25, 1, False),
-    ])
-    sectors[21][:] = _directory(21, 20, [("BCD;1", 26, 1, False), ("BOOT.SDI;1", 29, 1, False)])
-    sectors[22][:] = _directory(22, 20, [("BOOT.WIM;1", 27, 1, False)])
-    sectors[23][:] = _directory(23, 20, [("BOOT", 24, SECTOR, True)])
-    sectors[24][:] = _directory(24, 23, [("BOOTX64.EFI;1", 28, 1, False)])
-    for idx in (25, 26, 27, 28, 29):
-        sectors[idx][:1] = b"X"
-    path.write_bytes(b"".join(sectors))
+    iso = pycdlib.PyCdlib()
+    iso.new(iso_level=3, joliet=3, udf="2.60")
+    for iso_dir, udf_dir in (
+        ("/BOOT", "/boot"),
+        ("/SOURCES", "/sources"),
+        ("/EFI", "/efi"),
+        ("/EFI/BOOT", "/efi/boot"),
+    ):
+        iso.add_directory(iso_path=iso_dir, udf_path=udf_dir)
+    files = (
+        ("/BOOTMGR.;1", "/bootmgr", b"MGR"),
+        ("/BOOT/BCD;1", "/boot/BCD", b"BCD!"),
+        ("/BOOT/BOOT.SDI;1", "/boot/boot.sdi", b"SDI!!"),
+        ("/SOURCES/BOOT.WIM;1", "/sources/boot.wim", b"WIM!!!"),
+        ("/EFI/BOOT/BOOTX64.EFI;1", "/efi/boot/bootx64.efi", b"EFI"),
+    )
+    for iso_path, udf_path, data in files:
+        iso.add_fp(BytesIO(data), len(data), iso_path=iso_path, udf_path=udf_path)
+    iso.write(str(path))
+    iso.close()
 
 
 class WindowsIsoInspectionTests(unittest.TestCase):
@@ -86,8 +65,10 @@ class WindowsIsoInspectionTests(unittest.TestCase):
             before = image.read_bytes()
             report = inspect_windows_iso(image)
             self.assertTrue(report.is_windows_installer)
-            self.assertTrue(report.uefi_x64_ready)
-            self.assertTrue(report.legacy_bios_ready)
+            self.assertFalse(report.uefi_x64_ready)
+            self.assertFalse(report.legacy_bios_ready)
+            self.assertTrue(report.udf)
+            self.assertTrue(any('UDF' in note for note in report.notes))
             self.assertTrue(report.boot_bcd)
             self.assertTrue(report.boot_sdi)
             self.assertEqual(image.read_bytes(), before)
