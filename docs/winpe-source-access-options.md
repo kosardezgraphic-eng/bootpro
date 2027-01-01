@@ -80,10 +80,19 @@ Costs and risks:
 
 ## Decision status
 
-No method has been selected. The PowerShell path appears to have the smaller
-kernel/security and distribution risk, but it must pass the same WinPE test
-before it can be adopted. ImDisk must not be added until its exact driver
-package, signature, compatibility and license artifacts are verified.
+**Prototype choice: PowerShell Storage cmdlets.** The first implementation
+uses Microsoft's WinPE PowerShell and StorageWMI optional components, then
+mounts the original ISO with Mount-DiskImage -Access ReadOnly. This is a
+prototype choice, not a claim that the cmdlet is already proven inside every
+Windows 10/11 WinPE build.
 
-The project owner must choose which prototype to validate first. Neither
-option may write to or repartition any disk. The ISO must be mounted read-only.
+The scripts are:
+- scripts/patch-winpe.ps1 — creates a separate customized boot.wim copy and
+  adds matching optional components.
+- scripts/winpe-startup.ps1 — finds BOOTDATA, lists ISO files, mounts the
+  selected ISO read-only, validates the installation source and launches
+  setup.exe.
+
+ImDisk is deferred. Do not add its driver until its exact package, signature,
+compatibility and license artifacts have been reviewed. Neither path may
+write to or repartition any disk.
