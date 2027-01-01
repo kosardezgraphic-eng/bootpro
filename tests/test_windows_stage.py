@@ -12,7 +12,7 @@ SECTOR = 2048
 
 
 def record(name: bytes, extent: int, size: int, is_dir: bool) -> bytes:
-    pad = b"\\x00" if len(name) % 2 == 0 else b""
+    pad = b"\x00" if len(name) % 2 == 0 else b""
     length = 33 + len(name) + len(pad)
     data = bytearray(length)
     data[0] = length
@@ -25,18 +25,18 @@ def record(name: bytes, extent: int, size: int, is_dir: bool) -> bytes:
 
 
 def directory(extent: int, children) -> bytes:
-    raw = record(b"\\x00", extent, SECTOR, True)
-    raw += record(b"\\x01", extent, SECTOR, True)
+    raw = record(b"\x00", extent, SECTOR, True)
+    raw += record(b"\x01", extent, SECTOR, True)
     for name, child_extent, child_size, is_dir in children:
         raw += record(name.encode("ascii"), child_extent, child_size, is_dir)
-    return raw.ljust(SECTOR, b"\\x00")
+    return raw.ljust(SECTOR, b"\x00")
 
 
 def make_iso(path: Path) -> dict[str, bytes]:
     sectors = [bytearray(SECTOR) for _ in range(40)]
     pvd = sectors[16]
-    pvd[0:7] = b"\\x01CD001\\x01"
-    pvd[156:190] = record(b"\\x00", 20, SECTOR, True)
+    pvd[0:7] = b"\x01CD001\x01"
+    pvd[156:190] = record(b"\x00", 20, SECTOR, True)
     sectors[20][:] = directory(20, [
         ("BOOT", 21, SECTOR, True),
         ("SOURCES", 22, SECTOR, True),
