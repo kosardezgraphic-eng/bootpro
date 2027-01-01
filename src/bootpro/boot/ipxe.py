@@ -66,11 +66,11 @@ def render_ipxe_windows_menu(
         folder = f"/BootPro/Images/{payload.iso_sha256[:16]}"
         lines.extend([
             f":{key}",
-            f"imgfetch --name bootmgr file://{folder}/bootmgr bootmgr || goto failed",
-            f"imgfetch --name BCD file://{folder}/BCD BCD || goto failed",
-            f"imgfetch --name boot.sdi file://{folder}/boot.sdi boot.sdi || goto failed",
-            f"imgfetch --name boot.wim file://{folder}/boot.wim boot.wim || goto failed",
-            f"kernel file://{wimboot_path} || goto failed",
+            f"imgfetch --name bootmgr file:{folder}/bootmgr bootmgr || goto failed",
+            f"imgfetch --name BCD file:{folder}/BCD BCD || goto failed",
+            f"imgfetch --name boot.sdi file:{folder}/boot.sdi boot.sdi || goto failed",
+            f"imgfetch --name boot.wim file:{folder}/boot.wim boot.wim || goto failed",
+            f"kernel file:{wimboot_path} || goto failed",
             "boot || goto failed",
             "",
         ])
