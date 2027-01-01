@@ -188,7 +188,7 @@ def stage_windows_boot_payload(
     if custom_wim_size <= 8 or custom_wim_size > _MAX_FAT32_FILE_SIZE:
         raise WindowsBootStageError("Customized boot.wim has an invalid FAT32 file size")
     with custom_wim.open("rb") as wim_stream:
-        if wim_stream.read(8) != b"MSWIM\\x00\\x00\\x00":
+        if wim_stream.read(8) != b"MSWIM\x00\x00\x00":
             raise WindowsBootStageError("Selected file does not have a valid WIM signature")
 
     if data_root == root or data_root.is_relative_to(root) or root.is_relative_to(data_root):
