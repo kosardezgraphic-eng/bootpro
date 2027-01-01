@@ -105,6 +105,27 @@ driver with a documented signature and compatibility story.
 No method is to be claimed as working until Windows 10 and Windows 11 Setup
 actually launch from WinPE and can read the complete source files.
 
+## Experimental WinPE customization scripts
+
+Two scripts now implement a testable prototype for the source-access stage:
+
+- `scripts/patch-winpe.ps1` copies the supplied `boot.wim` to a separate output file, services only that copy with matching WinPE optional-component CABs and language packages, then injects the BootPro startup script. It refuses to overwrite an existing output or modify the source WIM.
+- `scripts/winpe-startup.ps1` searches only NTFS volumes labelled `BOOTDATA`, lists `ISO/*.iso`, mounts the selected image with `-Access ReadOnly`, checks for root-level `setup.exe`, launches it, and returns to a small restart/shutdown menu after Setup exits.
+
+Example from an elevated Windows ADK PowerShell environment (use the matching ADK WinPE OC folder and language):
+
+```powershell
+.\scripts\patch-winpe.ps1 \\
+  -SourceBootWim .\sources\boot.wim \\
+  -OutputBootWim .\build\bootpro.wim \\
+  -WinPEOcRoot 'C:\\Program Files (x86)\\Windows Kits\\10\\Assessment and Deployment Kit\\Windows Preinstallation Environment\\amd64\\WinPE_OCs' \\
+  -Language en-us -ImageIndex 2
+```
+
+The default image index is 2 because Windows installation media commonly stores Windows Setup in index 2; this must be verified with `dism /Get-WimInfo` for each source ISO. The correct language package folder must exist. The script intentionally fails if required CABs are missing.
+
+This is an experimental prototype, not a validated installer backend. In particular, WinPE optional-component availability and cmdlet support can vary with ADK/WinPE build. The scripts have source-level safety tests, but still require execution against matching Windows 10 and Windows 11 ISO/ADK combinations. Do not replace the staged `boot.wim` or publish support claims until those end-to-end tests pass. The WinPE script itself does not invoke DiskPart or issue partition, format, conversion, or bootloader-write commands.
+
 ## GPT, MBR, and safety rules
 
 - UEFI boot is the supported Windows 11 installation path and requires a GPT
