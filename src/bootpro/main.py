@@ -18,6 +18,7 @@ from bootpro.boot.windows_stage import (
 from bootpro.core.disks import (
     BootPartition, list_removable_disks, list_removable_partitions,
 )
+from bootpro.core.usb_updater import UsbUpdateError, update_usb_boot_components
 from bootpro.core.iso import IsoEntry, scan_iso_files
 
 
@@ -36,6 +37,11 @@ TEXT = {
         "partition_label": "پارتیشن بوت FAT32 روی USB",
         "no_partition": "پارتیشن FAT32 متصل روی فلش USB پیدا نشد.",
         "stage": "آماده‌سازی فایل‌های بوت ویندوز",
+        "update": "به‌روزرسانی فایل‌های بوت UEFI",
+        "update_confirm": "فقط فایل‌های GRUB UEFI، iPXE و wimboot در مسیرهای رزروشده BootPro به‌روزرسانی می‌شوند. فایل‌های ISO و سایر اطلاعات USB حذف یا تغییر نمی‌کنند. این عملیات MBR/BIOS را به‌روزرسانی نمی‌کند. ادامه می‌دهید؟",
+        "update_done": "فایل‌های بوت UEFI به‌روزرسانی شدند:\n{}\nISOها و فایل‌های دیگر دست‌نخورده باقی ماندند.",
+        "update_error": "به‌روزرسانی انجام نشد: {}",
+        "update_none": "ابتدا یک پارتیشن FAT32 روی USB و پوشه خروجی BootPro-UEFI-USB-Boot-Files را انتخاب کنید.",
         "stage_confirm": (
             "چهار فایل بوت ویندوز از ISO انتخاب‌شده فقط در پارتیشن FAT32 انتخابی کپی می‌شوند. "
             "ISO اصلی تغییر نمی‌کند و هیچ پارتیشنی فرمت یا پاک نمی‌شود. ادامه می‌دهید؟"
@@ -80,6 +86,11 @@ TEXT = {
         "partition_label": "FAT32 boot partition on USB",
         "no_partition": "No mounted FAT32 partition on a USB device was found.",
         "stage": "Stage Windows boot files",
+        "update": "Update UEFI boot files",
+        "update_confirm": "Only the GRUB UEFI, iPXE and wimboot files in BootPro-reserved paths will be updated. ISO files and all other USB data will be preserved. This does not update the BIOS MBR. Continue?",
+        "update_done": "UEFI boot files updated:\n{}\nISO files and all other data were preserved.",
+        "update_error": "Update failed: {}",
+        "update_none": "Select a FAT32 USB partition and the extracted BootPro-UEFI-USB-Boot-Files folder first.",
         "stage_confirm": (
             "Only the four Windows boot files will be copied from the selected ISO "
             "to the selected FAT32 partition. The original ISO stays unchanged. "
@@ -165,6 +176,9 @@ class BootProWindow(QMainWindow):
         self.stage_button = QPushButton()
         self.stage_button.clicked.connect(self.stage_selected_iso)
         partition_row.addWidget(self.stage_button)
+        self.update_button = QPushButton()
+        self.update_button.clicked.connect(self.update_usb_boot_files)
+        partition_row.addWidget(self.update_button)
         layout.addLayout(partition_row)
 
         actions = QHBoxLayout()
@@ -200,6 +214,7 @@ class BootProWindow(QMainWindow):
         self.refresh_button.setText(self.t("refresh_usb"))
         self.refresh_partitions_button.setText(self.t("refresh_partitions"))
         self.stage_button.setText(self.t("stage"))
+        self.update_button.setText(self.t("update"))
         self.folder_button.setText(self.t("folder"))
         self.scan_button.setText(self.t("scan"))
         self.inspect_button.setText(self.t("inspect"))
@@ -302,6 +317,56 @@ class BootProWindow(QMainWindow):
             self.t("read_only"),
         ]
         QMessageBox.information(self, self.t("inspect_result"), "\n".join(lines))
+
+    def update_usb_boot_files(self) -> None:
+        mountpoint = self.partition_box.currentData()
+        if not mountpoint:
+            QMessageBox.information(self, self.t("title"), self.t("update_none"))
+            return
+        partition = next(
+            (part for part in self.boot_partitions
+             if str(part.mountpoint) == str(mountpoint)),
+            None,
+        )
+        if partition is None or partition.filesystem.casefold() not in {
+            "vfat", "fat", "fat32"
+        }:
+            QMessageBox.warning(self, self.t("update"), self.t("fat32_only"))
+            return
+        artifact_folder = QFileDialog.getExistingDirectory(
+            self, self.t("update"), str(Path.home())
+        )
+        if not artifact_folder:
+            return
+        confirmation = (
+            f"{self.t('update_confirm')}\n\n"
+            f"USB: {partition.disk_name}\n"
+            f"Device: {partition.device}\n"
+            f"Partition: {partition.mountpoint}\n"
+            f"Partition size: {partition.size_gib:.1f} GiB\n"
+            f"Update package: {artifact_folder}"
+        )
+        answer = QMessageBox.question(
+            self, self.t("update"), confirmation,
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            result = update_usb_boot_components(partition, artifact_folder)
+        except (UsbUpdateError, OSError) as exc:
+            QMessageBox.warning(
+                self, self.t("update"), self.t("update_error").format(exc)
+            )
+            return
+        details = "\n".join(
+            f"{item.relative_path}: {item.size_bytes} bytes, SHA-256 {item.sha256}"
+            for item in result.files
+        )
+        QMessageBox.information(
+            self, self.t("update"), self.t("update_done").format(details)
+        )
 
     def stage_selected_iso(self) -> None:
         row = self.iso_list.currentRow()
