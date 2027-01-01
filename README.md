@@ -1,131 +1,105 @@
 # BootPro
 
-Cross-platform multiboot USB project for Windows and Linux.
+BootPro is an independent multiboot USB project for Windows 10/11 installation media. It does not use or depend on Ventoy.
 
-> **Development status:** early foundation / preview. This branch provides a bilingual desktop shell, ISO discovery, read-only removable-device inventory and starter GRUB menu generation. It is not yet a production-ready multiboot USB builder.
+> **Development status: preview, not a finished installer.** The desktop application can inspect Windows ISO files and stage their Windows PE boot inputs onto an already-mounted FAT32 USB partition. The complete boot handoff, Windows Setup source access, and blank-USB writer are still under development.
 
+## Current desktop capabilities
 
-## Native Windows ISO boot-payload staging
+- Bilingual Persian/English PySide6 interface.
+- Recursive ISO discovery and read-only Windows ISO structure inspection.
+- Read-only removable USB disk and mounted partition discovery on Windows and Linux.
+- Only mounted FAT32 partitions on OS-identified USB devices are offered as boot-payload destinations.
+- After confirmation, BootPro extracts four files from the selected ISO to a content-addressed folder on FAT32:
+  - ISO root: bootmgr
+  - boot/BCD
+  - boot/boot.sdi
+  - sources/boot.wim
+- The source ISO is opened read-only and remains unchanged.
+- Existing payload folders are never overwritten.
+- BootPro generates a local iPXE menu for UEFI and a Legacy BIOS GRUB menu. Existing user-authored menu files are not overwritten.
 
-BootPro no longer requires Ventoy for the new native staging workflow. The
-desktop manager can identify mounted USB partitions using read-only system
-queries, show the disk and partition identity, and copy the Windows PE boot
-inputs to a selected FAT32 partition. It does not format or partition USB
-devices.
+The staging operation writes files only to the already-mounted FAT32 partition selected in the UI. It does not format, partition, mount, convert, or erase a disk.
 
-The staging operation copies `bootmgr`, `boot/BCD`, `boot/boot.sdi`, and
-`sources/boot.wim` into a content-addressed folder under
-`BootPro/Images/<ISO-SHA256-prefix>/`. The source ISO remains unchanged.
-Only mounted FAT32 partitions on devices identified by the OS as USB are
-offered in the application.
+## Intended USB layout
 
-**This is an intermediate capability, not a finished Windows installer.**
-The GRUB → wimboot handoff still needs separate BIOS/UEFI implementation and
-testing. WinPE must also be able to locate the original installation files
-on the NTFS data partition before Setup can be launched. See
-[`docs/windows-iso-staging.md`](docs/windows-iso-staging.md).
+The final USB layout is an MBR disk with two primary partitions:
 
-No operation in the current staging code formats, partitions, converts, or
-writes to an internal disk. The final USB installer and updater are not
-available yet.
+| Partition | Filesystem | Purpose |
+|---|---|---|
+| 1 | FAT32, active, label BOOTPRO | GRUB2, iPXE EFI, wimboot, generated menus, Windows PE boot files |
+| 2 | NTFS, label BOOTDATA | Original Windows ISO files under ISO/ |
 
-## Windows ISO boot behavior and firmware mode
+FAT32 is used for firmware-readable boot files. NTFS stores the original ISO files, including files that exceed FAT32's 4 GiB single-file limit.
 
-This preview does not boot Windows Setup from BootPro's own GRUB menu. The currently usable Windows installation route is the **existing Ventoy USB compatibility** described below; Ventoy supplies the actual ISO boot engine.
+See [USB layout and safety requirements](docs/usb-layout.md).
 
-The motherboard firmware determines the boot mode:
-- **UEFI / GPT:** start the USB through its UEFI boot entry. This is the supported Windows 11 installation path.
-- **Legacy / MBR:** start the USB through Legacy/CSM only where the hardware supports it. Legacy/MBR is not an officially supported Windows 11 installation configuration.
+## Planned Windows boot chain
 
-If Windows Setup reports a firmware/partition-style mismatch, restart and choose the appropriate USB firmware entry where supported. BootPro will not convert, repartition, format, or erase the target disk.
+- **UEFI x64:** GRUB2 → local iPXE EFI → BootPro/bootpro.ipxe → wimboot → Windows PE.
+- **Legacy BIOS:** GRUB2 BIOS → linux16 + initrd16 newc: → wimboot → Windows PE.
 
-**Important:** GRUB cannot switch a machine from UEFI to Legacy BIOS, or vice versa. On UEFI systems, the GRUB `fwsetup` entry can request entry to firmware settings when supported; the user may still need to change the boot configuration and select the USB again.
+The iPXE source is pinned to commit 12798ec29aa8a64d8675c4378b99f5fe28447afb (v2.0.0). wimboot v2.9.0 is fetched only after its binary SHA-256 is verified. Matching source archives and license provenance are collected for distribution compliance.
 
-## Existing Ventoy USB compatibility
+These are implementation paths, not yet a verified Windows boot feature. A QEMU test is being added for iPXE's local FAT32 file access. The BIOS and UEFI wimboot handoffs still require validation against real Windows 10/11 boot.wim images.
 
-If a USB already has Ventoy installed and its data partition is mounted, BootPro can detect the existing `Ventoy` data volume and copy selected ISO files to it. Copying requires an explicit confirmation, never overwrites an existing file (a numbered filename is chosen instead), verifies the copied bytes with SHA-256, and uses a temporary non-ISO filename until the copy is complete. It does not install, update, or bundle Ventoy and does not format or repartition the USB. The actual boot menu and Windows ISO boot in this compatibility mode are provided by the already-installed Ventoy runtime.
+See:
+- [Windows ISO staging](docs/windows-iso-staging.md)
+- [Windows boot backend design and limitations](docs/windows-boot-backend.md)
+- [Third-party boot components and licensing](docs/third-party-boot-components.md)
 
-### Using this compatibility mode
+## Windows Setup source access is still unresolved
 
-1. Connect a USB that already has a working Ventoy installation and ensure its data partition is mounted by Windows or Linux.
-2. In BootPro, select the folder containing your ISO files and scan it.
-3. Select the ISO and the detected Ventoy data partition, then confirm **Copy selected ISO to Ventoy**.
-4. Reboot and choose the USB in the firmware boot menu. Select its **UEFI** entry for a UEFI/GPT Windows installation, or its Legacy/CSM entry only where that mode is supported.
-5. Select the Windows ISO in Ventoy's own menu. If the normal mode fails with an official Windows ISO, press **W** in Ventoy's menu to use WIMBOOT as a fallback; Ventoy documents this mode for official Windows ISO files and some WinPE images.
+Starting WinPE is not sufficient to install Windows. Windows Setup must also read the complete installation source from the original ISO on NTFS.
 
-BootPro does not change the target disk's partition table. If Windows Setup reports a GPT/MBR mismatch, the user must decide how to proceed; BootPro will not convert the target disk.
+The preferred native candidate is a BootPro-specific copy of boot.wim with the matching WinPE PowerShell and StorageWMI optional components, allowing WinPE to use Mount-DiskImage on the original ISO. This requires matching Windows ADK/WinPE packages and must be tested. The alternative is to create an expanded setup-source directory on NTFS while retaining the original ISO. Neither approach is claimed to work yet.
 
-BootPro does not currently prepare a new bootable USB from a blank drive. That would require a separately designed and explicitly authorized installation flow; this project does not silently initialize or erase drives.
+## GPT, MBR, and firmware behavior
 
-## Current implementation status
+The motherboard firmware determines whether the USB starts in UEFI or Legacy BIOS mode. GRUB cannot switch a running machine between these modes.
 
-- Bilingual PySide6 desktop shell.
-- Recursive ISO discovery.
-- Read-only Windows ISO structure inspection (BOOTMGR, BOOT/BCD, SOURCES/BOOT.WIM, x64 UEFI boot file and El Torito boot catalog), with optional SHA-256 reporting.
-- Read-only USB inventory on Windows and Linux.
-- GRUB menu reports whether it was started as UEFI or Legacy BIOS.
-- On UEFI, the GRUB menu exposes a firmware-settings action (`fwsetup`) where supported.
-- The desktop manager no longer presents MBR/GPT as a USB partitioning choice.
+- For the supported Windows 11 installation path, boot the USB through its **UEFI** entry and use a **GPT** target disk.
+- Legacy BIOS + MBR is available only on hardware that supports Legacy/CSM. It is not an officially supported Windows 11 configuration.
+- If Windows Setup reports a firmware/partition-style mismatch, restart and choose the other USB firmware entry where supported.
+- BootPro does not convert or repartition the target disk.
 
-## Not implemented yet
+Secure Boot is unsupported in v1. BootPro will not bypass TPM, Secure Boot, or Windows 11 hardware requirements.
 
-- Real Windows ISO boot/chainloading. BootPro deliberately does not present a Windows ISO as bootable while the backend is missing. Generic GRUB loopback does not reliably boot arbitrary Windows installer ISOs. A dedicated, tested Windows boot backend is still required.
-- A true in-installer "return to BootPro and retry" integration.
-- Installing Ventoy or another bootloader onto a blank USB; the existing-Ventoy compatibility path only copies ISO files after confirmation.
-- Secure Boot signing and physical-hardware validation.
+## Safety requirements
 
-The Windows backend design gate, licensing constraints, non-destructive requirements and acceptance tests are documented in [docs/windows-boot-backend.md](docs/windows-boot-backend.md). The ISO inspector is a structural preflight only; it is not a bootability guarantee.
+The boot and staging environment must never modify internal disks. The production USB writer is not implemented yet.
 
-## Safety
+Before any future blank-USB preparation, the writer must:
+1. Enumerate only removable USB devices using OS-level bus/removable metadata.
+2. Exclude the system/boot disk and devices containing system volumes.
+3. Display exact model, stable device identifier, capacity, and current partitions.
+4. Require two separate confirmations, with the second requiring an exact erase phrase containing the selected device identifier.
+5. Re-enumerate and revalidate the same device immediately before writing.
+6. Write only to that confirmed USB device.
+7. Verify the partition table, filesystems, labels, boot files, and hashes after writing.
 
-BootPro in this preview does not erase, format, repartition, or convert any disk. It does not run DiskPart `clean`, `format`, or `convert` commands. Disk inventory is read-only.
+No DiskPart clean, format, convert, bcdboot, or equivalent target-disk operation is part of the current staging/boot code. Windows Setup has its own disk tools; BootPro cannot prevent a user from manually changing disks inside Windows Setup, but BootPro itself will not initiate such operations.
 
-Windows 11's supported installation path is UEFI + GPT. Legacy BIOS + MBR is not an officially supported Windows 11 installation configuration.
+## CI and preview artifacts
+
+GitHub Actions currently builds Windows and Linux desktop packages and validates GRUB UEFI/BIOS foundations. Additional jobs are being added for:
+- iPXE UEFI local FAT32 file access under QEMU + OVMF.
+- A disposable MBR + FAT32 + NTFS USB image booted as USB storage in SeaBIOS and OVMF.
+
+QEMU results are not physical-hardware validation. No real Windows 10/11 installation ISO has yet been booted through the complete BootPro chain, and no physical USB/motherboard tests have been completed.
+
+A tag such as v0.1.0-preview.1 can trigger a **draft prerelease** only after all required CI jobs pass. The preview artifacts are engineering outputs, not a finished multiboot USB installer. Do not use them to install Windows.
+
+See [preview release procedure](docs/release-preview.md).
 
 ## Run from source
 
 - Python 3.10+
-- `python -m venv .venv`
+- python -m venv .venv
 - Activate the environment
-- `pip install -e .`
-- `bootpro`
+- pip install -e .
+- bootpro
 
 ## Build
 
-GitHub Actions builds Windows and Linux desktop artifacts on pushes and tags. These are preview manager builds; they have not been validated as standalone bootable USB installers or tested on physical hardware.
-
-
-## UEFI x64 stage 1 (in development)
-
-The independent UEFI boot path is being developed separately from the desktop manager. The current stage-one build recipe creates a standalone GRUB2 EFI application at `EFI/BOOT/BOOTX64.EFI` and validates its removable-media fallback path with QEMU + OVMF. It is not yet a Windows ISO boot implementation.
-
-See [UEFI stage 1 build and test instructions](docs/uefi-stage1.md). Secure Boot is not supported in this first-stage build and must be disabled for physical testing. Legacy BIOS support is a later stage. No target-disk or USB partition-writing code is part of this stage.
-
-## Legacy BIOS stage 2 (in development)
-
-The independent Legacy BIOS path now has a GRUB2 BIOS validation build. CI builds an El Torito BIOS image and boots it with QEMU + SeaBIOS. This proves the BIOS GRUB path only; it is not yet a raw USB image with an installed MBR, and it does not boot Windows ISO files.
-
-See [Legacy BIOS stage 2 build and test instructions](docs/bios-stage2.md). The QEMU test uses only the generated ISO and a temporary log; it does not attach or write to host disks or USB devices.
-
-
-## Preview build artifacts and GitHub Releases
-
-See [preview release procedure and feature limitations](docs/release-preview.md).
-
-Every successful CI run uploads separate artifacts for the Windows desktop manager, Linux desktop manager, UEFI x64 GRUB validation image, and Legacy BIOS GRUB validation ISO. These are engineering preview outputs, not a finished multiboot USB installer.
-
-### Create a draft preview release
-
-Push a version tag such as `v0.1.0-preview.1` after reviewing the workflow result. The release workflow waits for the Windows/Linux package jobs and both QEMU boot-validation jobs to pass, then creates a **draft prerelease** and attaches all four artifact groups. The release remains a draft for review; it is not marked as a stable release.
-
-### Important feature status
-
-- Desktop manager: ISO discovery and read-only Windows ISO inspection; existing Ventoy data-volume copy compatibility remains a separate optional workflow.
-- UEFI x64: standalone GRUB stage-one boot validation passed under QEMU + OVMF.
-- Legacy BIOS: GRUB stage-two El Torito ISO validation passed under QEMU + SeaBIOS.
-- Native BootPro Windows ISO boot through iPXE/wimboot: **not implemented**.
-- Final raw USB image, GPT/MBR selection flow, two-confirmation USB installer/updater: **not implemented**.
-- Secure Boot: **not supported in this preview**.
-- Physical USB and motherboard testing: **not performed**.
-
-Do not use these preview artifacts to install Windows. The boot-validation artifacts only verify that the respective GRUB menu starts; they do not start Windows Setup or create a final multiboot USB.
+GitHub Actions builds Windows and Linux desktop artifacts. Bootloader binaries are built/fetched separately with pinned versions and source/license provenance. A stable release is blocked until the full Windows installation flow, final USB writer/updater, licensing package, and physical-device tests pass.
