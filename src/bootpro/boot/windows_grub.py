@@ -29,9 +29,17 @@ def render_bios_windows_entry(entry: BiosWindowsEntry) -> str:
         raise ValueError("ISO SHA-256 must be a hexadecimal digest")
     folder = f"/BootPro/Images/{entry.iso_sha256[:16]}"
     title = _quote_grub(entry.title)
-    return "\n".join([
+    lines = [
         f"menuentry {title} {{",
         '    if [ "$grub_platform" = "pc" ]; then',
+    ]
+    identity = entry.title.casefold().replace("_", " ").replace("-", " ")
+    if "windows 11" in identity or "win11" in identity.replace(" ", ""):
+        lines.extend([
+            '        echo "Warning: Windows 11 Legacy BIOS + MBR is not officially supported."',
+            "        sleep 5",
+        ])
+    lines.extend([
         "        linux16 /BootPro/Tools/wimboot",
         "        initrd16 \\",
         f"            newc:bootmgr:{folder}/bootmgr \\",
@@ -43,14 +51,8 @@ def render_bios_windows_entry(entry: BiosWindowsEntry) -> str:
         "        sleep 4",
         "    fi",
         "}",
-    ]
-    identity = entry.title.casefold().replace("_", " ").replace("-", " ")
-    if "windows 11" in identity or "win11" in identity.replace(" ", ""):
-        lines[2:2] = [
-            '    echo "Warning: Windows 11 Legacy BIOS + MBR is not officially supported."',
-            "    sleep 5",
-        ]
-    return "\\n".join(lines)
+    ])
+    return "\n".join(lines)
 
 
 def render_bios_windows_menu(entries: list[BiosWindowsEntry]) -> str:
