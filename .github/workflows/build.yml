@@ -17,9 +17,9 @@ jobs:
       matrix:
         include:
           - os: windows-latest
-            artifact: BootPro-Windows
+            artifact: BootPro-Windows-x64
           - os: ubuntu-latest
-            artifact: BootPro-Linux
+            artifact: BootPro-Linux-x64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -30,17 +30,25 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install . pyinstaller
-      - name: Run safety and boot-menu tests
+      - name: Run application and safety tests
         run: python -m unittest discover -s tests -v
       - name: Package application
         run: pyinstaller --noconfirm --clean --windowed --name BootPro src/bootpro/main.py
-      - uses: actions/upload-artifact@v4
+      - name: Create Windows release archive
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Compress-Archive -Path dist/BootPro -DestinationPath BootPro-Windows-x64.zip
+      - name: Create Linux release archive
+        if: runner.os == 'Linux'
+        run: tar -C dist -czf BootPro-Linux-x64.tar.gz BootPro
+      - name: Upload application package
+        uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
           path: |
-            dist/BootPro/
-            dist/BootPro.exe
-          if-no-files-found: warn
+            BootPro-Windows-x64.zip
+            BootPro-Linux-x64.tar.gz
+          if-no-files-found: error
 
   boot-uefi-ovmf:
     runs-on: ubuntu-latest
@@ -53,8 +61,7 @@ jobs:
       - name: Build standalone UEFI x64 application
         run: bash scripts/build-uefi.sh
       - name: Run source-level stage-one tests
-        run: |
-          python3 -m unittest discover -s tests -p 'test_uefi_stage1.py' -v
+        run: python3 -m unittest discover -s tests -p 'test_uefi_stage1.py' -v
       - name: Boot removable-media image in QEMU + OVMF
         run: bash scripts/test-uefi-qemu.sh
       - name: Upload UEFI stage-one artifact
@@ -84,3 +91,28 @@ jobs:
           name: BootPro-Legacy-BIOS-Stage2
           path: build/bios/
           if-no-files-found: error
+
+  draft-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [package, boot-uefi-ovmf, boot-bios-seabios]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download all validated build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+      - name: Create draft GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: BootPro ${{ github.ref_name }}
+          draft: true
+          prerelease: true
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            release-assets/BootPro-Windows-x64/*
+            release-assets/BootPro-Linux-x64/*
+            release-assets/BootPro-UEFI-x64-Stage1/**/*
+            release-assets/BootPro-Legacy-BIOS-Stage2/**/*
