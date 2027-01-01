@@ -80,13 +80,27 @@ complete installation source, including `setup.exe` and the required
 `sources` files.
 
 The next stage must implement and test one local-only method to expose the
-unchanged ISO's contents to WinPE. The current options under investigation are:
+unchanged ISO's contents to WinPE. The preferred native candidate is to create
+a BootPro-specific copy of boot.wim and add the matching WinPE optional
+components required for PowerShell and StorageWMI. The WinPE startup script
+could then use the Storage module's Mount-DiskImage cmdlet to mount the
+unchanged ISO from NTFS and launch setup.exe from the mounted volume.
 
-1. Create a verified expanded installation-source directory on the NTFS data
-   partition while retaining the original ISO unchanged. This costs additional
-   USB space but avoids relying on an unsigned virtual-CD driver.
-2. Provide a separately packaged and license-compliant ISO virtual-drive
-   driver, with a documented signature and compatibility story.
+This candidate has important prerequisites:
+- The matching Windows ADK and WinPE add-on must supply the correct optional
+  component CABs and language packages.
+- Windows 11 Setup's WinPE image must include WinPE-WMI and
+  WinPE-SecureStartup as required by Microsoft's deployment guidance.
+- BootPro must modify only its staged boot.wim copy on FAT32, never the source
+  ISO, and must verify the image can be mounted and serviced successfully.
+- The exact Mount-DiskImage + Setup flow must be tested on real Windows 10 and
+  Windows 11 media before it is treated as supported.
+
+The alternative is to create a verified expanded installation-source
+directory on NTFS while retaining the original ISO unchanged. This costs
+additional USB space but avoids adding PowerShell and StorageWMI to WinPE.
+A third option is a separately packaged and license-compliant ISO virtual-drive
+driver with a documented signature and compatibility story.
 
 No method is to be claimed as working until Windows 10 and Windows 11 Setup
 actually launch from WinPE and can read the complete source files.
