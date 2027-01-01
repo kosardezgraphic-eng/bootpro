@@ -68,3 +68,10 @@ Windows 11's supported installation path is UEFI + GPT. Legacy BIOS + MBR is not
 ## Build
 
 GitHub Actions builds Windows and Linux desktop artifacts on pushes and tags. These are preview manager builds; they have not been validated as standalone bootable USB installers or tested on physical hardware.
+
+
+## UEFI x64 stage 1 (in development)
+
+The independent UEFI boot path is being developed separately from the desktop manager. The current stage-one build recipe creates a standalone GRUB2 EFI application at `EFI/BOOT/BOOTX64.EFI` and validates its removable-media fallback path with QEMU + OVMF. It is not yet a Windows ISO boot implementation.
+
+See [UEFI stage 1 build and test instructions](docs/uefi-stage1.md). Secure Boot is not supported in this first-stage build and must be disabled for physical testing. Legacy BIOS support is a later stage. No target-disk or USB partition-writing code is part of this stage.
