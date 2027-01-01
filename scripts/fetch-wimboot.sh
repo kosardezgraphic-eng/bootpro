@@ -18,8 +18,11 @@ for tool in curl sha256sum tar; do
   }
 done
 
-curl --fail --location --retry 3 \
-  "https://github.com/ipxe/wimboot/releases/download/$VERSION/wimboot" \
+# Fetch the exact release binary from the pinned source commit. GitHub's
+# browser-download endpoint can return HTTP 403 to CI runners; the raw file
+# in the release commit is the same published binary and is hash-verified below.
+curl --fail --location --retry 3 --connect-timeout 20 --max-time 180 \
+  "https://raw.githubusercontent.com/ipxe/wimboot/$WIMBOOT_COMMIT/src/wimboot.x86_64" \
   --output "$WORK/wimboot"
 printf '%s  %s\n' "$BINARY_SHA256" "$WORK/wimboot" | sha256sum --check --status || {
   echo "ERROR: wimboot SHA-256 mismatch; refusing to install the binary." >&2
@@ -31,7 +34,7 @@ install -m 0644 "$WORK/wimboot" "$BIOS_TOOLS/wimboot"
 
 SOURCE_ARCHIVE="$WORK/wimboot-$WIMBOOT_COMMIT.tar.gz"
 curl --fail --location --retry 3 --connect-timeout 20 --max-time 180 \
-  "https://github.com/ipxe/wimboot/archive/$WIMBOOT_COMMIT.tar.gz" \
+  "https://codeload.github.com/ipxe/wimboot/tar.gz/$WIMBOOT_COMMIT" \
   --output "$SOURCE_ARCHIVE"
 tar -tzf "$SOURCE_ARCHIVE" >/dev/null
 cp "$SOURCE_ARCHIVE" "$OUT/wimboot-2.9.0-source.tar.gz"
