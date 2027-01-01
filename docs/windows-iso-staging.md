@@ -48,14 +48,15 @@ is opened read-only and is not modified.
 
 This stage rejects missing required files, files exceeding FAT32's maximum
 single-file size, insufficient free space, and an existing destination
-folder. It does not yet prove compatibility with every UDF variant or
-or prove that the extracted payload boots.
+folder. It does not yet prove compatibility with every UDF variant or prove that the
+extracted payload boots.
 
-## Boot chain still to implement and validate
+## Boot chain status
 
-The BIOS and UEFI menu generators are now present. The next stage must place
-the pinned iPXE EFI binary and verified wimboot binary under
-`BootPro/Tools/`, then test the complete handoff using a real Windows boot.wim.
+The BIOS and UEFI menu generators and the build-time component staging are
+present. The build scripts place the pinned iPXE EFI binary and verified
+wimboot binary under `BootPro/Tools/`. The remaining gate is the complete
+handoff using official Windows 10 and Windows 11 boot.wim images.
 The UEFI iPXE build is pinned to source commit
 `12798ec29aa8a64d8675c4378b99f5fe28447afb`; wimboot v2.9.0 is fetched only after
 its SHA-256 is checked. Network boot is not used.
