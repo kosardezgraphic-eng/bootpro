@@ -78,7 +78,7 @@ def list_removable_disks() -> list[DiskInfo]:
             data = [data]
         return [
             DiskInfo(
-                device=f"\\.\\PhysicalDrive{item['Number']}",
+                device=f"\\\\.\\PhysicalDrive{item['Number']}",
                 name=item.get("FriendlyName") or "USB",
                 size_bytes=int(item.get("Size") or 0),
                 removable=True,
