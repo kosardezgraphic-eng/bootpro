@@ -115,25 +115,33 @@ def copy_iso_without_overwrite(source: str | Path, destination_root: str | Path)
         raise ValueError("Source must be an existing ISO file")
     if not root.is_dir():
         raise ValueError("Destination must be an existing mounted directory")
-    if source_path.parent == root and source_path.name:
+    if source_path.parent == root:
         raise ValueError("Source ISO is already in the destination directory")
 
-    name = source_path.name
-    candidate = root / name
-    index = 1
-    while candidate.exists():
-        candidate = root / f"{source_path.stem} ({index}){source_path.suffix}"
-        index += 1
+    def next_available_name() -> Path:
+        candidate = root / source_path.name
+        index = 1
+        while candidate.exists():
+            candidate = root / f"{source_path.stem} ({index}){source_path.suffix}"
+            index += 1
+        return candidate
+
+    candidate = next_available_name()
+    partial = root / f".{candidate.name}.bootpro-partial"
+    partial_index = 1
+    while partial.exists():
+        partial = root / f".{candidate.name}.bootpro-partial-{partial_index}"
+        partial_index += 1
 
     source_stat_before = source_path.stat()
     digest = hashlib.sha256()
     copied = 0
-    created = False
+    created_partial = False
     try:
-        # Exclusive creation prevents accidental replacement, even if a file
-        # appears after the name check above.
-        with source_path.open("rb") as src, candidate.open("xb") as dst:
-            created = True
+        # The temporary file has no .iso suffix, so an interrupted copy will
+        # not be presented by the multiboot menu as an installer image.
+        with source_path.open("rb") as src, partial.open("xb") as dst:
+            created_partial = True
             for chunk in iter(lambda: src.read(1024 * 1024), b""):
                 dst.write(chunk)
                 digest.update(chunk)
@@ -144,6 +152,7 @@ def copy_iso_without_overwrite(source: str | Path, destination_root: str | Path)
                 os.fsync(dst.fileno())
             except OSError:
                 pass
+
         source_stat_after = source_path.stat()
         if (
             source_stat_before.st_size != source_stat_after.st_size
@@ -151,11 +160,17 @@ def copy_iso_without_overwrite(source: str | Path, destination_root: str | Path)
             or copied != source_stat_before.st_size
         ):
             raise OSError("Source ISO changed while it was being copied")
+
+        # Re-check before finalizing. Existing ISO files are never replaced.
+        if candidate.exists():
+            candidate = next_available_name()
+        partial.rename(candidate)
+        created_partial = False
         return IsoCopyResult(candidate, copied, digest.hexdigest())
     except Exception:
-        if created:
+        if created_partial:
             try:
-                candidate.unlink(missing_ok=True)
+                partial.unlink(missing_ok=True)
             except OSError:
                 pass
         raise
