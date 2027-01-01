@@ -69,11 +69,11 @@ def _make_iso(path: Path) -> None:
         ("EFI", 23, SECTOR, True),
         ("BOOTMGR;1", 25, 1, False),
     ])
-    sectors[21][:] = _directory(21, 20, [("BCD;1", 26, 1, False)])
+    sectors[21][:] = _directory(21, 20, [("BCD;1", 26, 1, False), ("BOOT.SDI;1", 29, 1, False)])
     sectors[22][:] = _directory(22, 20, [("BOOT.WIM;1", 27, 1, False)])
     sectors[23][:] = _directory(23, 20, [("BOOT", 24, SECTOR, True)])
     sectors[24][:] = _directory(24, 23, [("BOOTX64.EFI;1", 28, 1, False)])
-    for idx in (25, 26, 27, 28):
+    for idx in (25, 26, 27, 28, 29):
         sectors[idx][:1] = b"X"
     path.write_bytes(b"".join(sectors))
 
@@ -89,6 +89,7 @@ class WindowsIsoInspectionTests(unittest.TestCase):
             self.assertTrue(report.uefi_x64_ready)
             self.assertTrue(report.legacy_bios_ready)
             self.assertTrue(report.boot_bcd)
+            self.assertTrue(report.boot_sdi)
             self.assertEqual(image.read_bytes(), before)
             self.assertEqual(len(report.sha256), 64)
 
