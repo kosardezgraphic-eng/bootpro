@@ -1,8 +1,8 @@
 """Safe extraction of the minimal Windows PE boot payload from an ISO.
 
-The source ISO is opened read-only and is never modified. The destination must
-be an already-mounted FAT32 boot partition selected by the caller. This module
-does not format, partition, mount, or otherwise identify a physical disk.
+The source ISO is opened read-only using PyCdlib (ISO-9660/Joliet/UDF). The
+destination must be an already-mounted FAT32 boot partition selected by the
+caller. This module never discovers, partitions, formats, or mounts a disk.
 """
 from __future__ import annotations
 
@@ -12,11 +12,9 @@ import hashlib
 import json
 import os
 
-from .windows_iso import (
-    SECTOR_SIZE,
-    IsoInspectionError,
-    _directory_entries,
-)
+import pycdlib
+
+from .windows_iso import IsoInspectionError, resolve_windows_boot_files
 from .ipxe import WindowsPayload, render_ipxe_windows_menu
 from .windows_grub import BiosWindowsEntry, render_bios_windows_menu
 
@@ -50,33 +48,6 @@ _REQUIRED_FILES = (
 )
 _MAX_FAT32_FILE_SIZE = 0xFFFFFFFF
 _GENERATED_MARKER = "BOOTPRO_GENERATED_V1"
-
-
-def _find_iso_file(handle, root_extent: int, root_size: int, iso_path: str):
-    extent, size = root_extent, root_size
-    parts = [part.casefold() for part in iso_path.strip("/").split("/") if part]
-    if not parts:
-        raise WindowsBootStageError("Empty ISO path")
-    for index, part in enumerate(parts):
-        found = None
-        for name, child_extent, child_size, is_dir in _directory_entries(
-            handle, extent, size
-        ):
-            if name == part:
-                found = (child_extent, child_size, is_dir)
-                break
-        if found is None:
-            raise WindowsBootStageError(f"Required Windows boot file is missing: {iso_path}")
-        extent, size, is_dir = found
-        if index < len(parts) - 1 and not is_dir:
-            raise WindowsBootStageError(f"Invalid ISO directory in path: {iso_path}")
-    if is_dir:
-        raise WindowsBootStageError(f"Expected a file, found a directory: {iso_path}")
-    if size > _MAX_FAT32_FILE_SIZE:
-        raise WindowsBootStageError(
-            f"{iso_path} exceeds the FAT32 4 GiB minus 1 byte file-size limit"
-        )
-    return extent, size
 
 
 def _hash_file(path: Path) -> str:
@@ -141,7 +112,7 @@ def _write_generated_file(path: Path, content: str) -> None:
     if temporary.exists() or temporary.is_symlink():
         raise WindowsBootStageError(f"Temporary file already exists: {temporary}")
     try:
-        with temporary.open("x", encoding="utf-8", newline="\n") as output:
+        with temporary.open("x", encoding="utf-8", newline="\\n") as output:
             output.write(content)
             output.flush()
             os.fsync(output.fileno())
@@ -191,23 +162,26 @@ def stage_windows_boot_payload(
         )
 
     source_stat_before = source.stat()
-    with source.open("rb") as image:
-        image.seek(16 * SECTOR_SIZE)
-        pvd = image.read(SECTOR_SIZE)
-        if len(pvd) != SECTOR_SIZE or pvd[0] != 1 or pvd[1:6] != b"CD001" or pvd[6] != 1:
-            raise IsoInspectionError("ISO-9660 primary volume descriptor not found")
-        root_len = pvd[156]
-        root_record = pvd[156:156 + root_len]
-        if len(root_record) < 34 or root_record[0] < 34 or not (root_record[25] & 0x02):
-            raise IsoInspectionError("ISO root directory record is invalid")
-        root_extent = int.from_bytes(root_record[2:6], "little")
-        root_size = int.from_bytes(root_record[10:14], "little")
+    iso = pycdlib.PyCdlib()
+    try:
+        try:
+            iso.open(str(source), mode="rb")
+            namespace, resolved_paths, sizes = resolve_windows_boot_files(iso)
+        except Exception as exc:
+            if isinstance(exc, (WindowsBootStageError, IsoInspectionError)):
+                raise
+            raise WindowsBootStageError(f"Unable to read Windows ISO: {exc}") from exc
 
         entries = []
         total_bytes = 0
         for iso_name, output_name in _REQUIRED_FILES:
-            extent, size = _find_iso_file(image, root_extent, root_size, iso_name)
-            entries.append((iso_name, output_name, extent, size))
+            actual_path = resolved_paths[iso_name]
+            size = sizes[iso_name]
+            if size > _MAX_FAT32_FILE_SIZE:
+                raise WindowsBootStageError(
+                    f"{iso_name} exceeds the FAT32 4 GiB minus 1 byte file-size limit"
+                )
+            entries.append((iso_name, actual_path, output_name, size))
             total_bytes += size
 
         if total_bytes > _free_bytes(root):
@@ -216,27 +190,33 @@ def stage_windows_boot_payload(
         target.mkdir(parents=True, exist_ok=False)
         staged: list[StagedBootFile] = []
         try:
-            for iso_name, output_name, extent, size in entries:
+            for iso_name, actual_path, output_name, size in entries:
                 destination = target / output_name
                 temporary = target / (output_name + ".bootpro-partial")
                 digest = hashlib.sha256()
                 remaining = size
-                image.seek(extent * SECTOR_SIZE)
-                with temporary.open("xb") as output:
-                    while remaining:
-                        chunk = image.read(min(1024 * 1024, remaining))
-                        if not chunk:
-                            raise IsoInspectionError(
-                                f"Unexpected end of ISO while extracting {iso_name}"
-                            )
-                        output.write(chunk)
-                        digest.update(chunk)
-                        remaining -= len(chunk)
-                    output.flush()
-                    os.fsync(output.fileno())
+                copied = 0
+                with iso.open_file_from_iso(**{namespace: actual_path}) as input_stream:
+                    with temporary.open("xb") as output:
+                        while remaining:
+                            chunk = input_stream.read(min(1024 * 1024, remaining))
+                            if not chunk:
+                                raise IsoInspectionError(
+                                    f"Unexpected end of ISO while extracting {iso_name}"
+                                )
+                            output.write(chunk)
+                            digest.update(chunk)
+                            remaining -= len(chunk)
+                            copied += len(chunk)
+                        output.flush()
+                        os.fsync(output.fileno())
+                if copied != size:
+                    raise IsoInspectionError(
+                        f"Unexpected file length while extracting {iso_name}"
+                    )
                 temporary.rename(destination)
                 staged.append(StagedBootFile(
-                    source_path=iso_name,
+                    source_path=actual_path,
                     destination=destination,
                     size_bytes=size,
                     sha256=digest.hexdigest(),
@@ -247,6 +227,8 @@ def stage_windows_boot_payload(
                     child.unlink(missing_ok=True)
             target.rmdir()
             raise
+    finally:
+        iso.close()
 
     source_stat_after = source.stat()
     if (
@@ -268,7 +250,7 @@ def stage_windows_boot_payload(
     metadata_path = target / "metadata.json"
     with metadata_path.open("x", encoding="utf-8") as output:
         json.dump(metadata, output, ensure_ascii=False, sort_keys=True, indent=2)
-        output.write("\n")
+        output.write("\\n")
         output.flush()
         os.fsync(output.fileno())
 
