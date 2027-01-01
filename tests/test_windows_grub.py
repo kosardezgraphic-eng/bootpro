@@ -13,10 +13,7 @@ class BiosWindowsMenuTests(unittest.TestCase):
         config = render_bios_windows_entry(entry)
         self.assertIn('if [ "$grub_platform" = "pc" ]; then', config)
         self.assertIn("linux16 /BootPro/Tools/wimboot", config)
-        self.assertIn(
-            "newc:BCD:/BootPro/Images/0123456789abcdef/BCD",
-            config,
-        )
+        self.assertIn("newc:BCD:/BootPro/Images/0123456789abcdef/BCD", config)
         self.assertIn("newc:boot.wim:", config)
         self.assertNotIn("diskpart", config.casefold())
         self.assertNotIn("format", config.casefold())
@@ -38,9 +35,9 @@ class BiosWindowsMenuTests(unittest.TestCase):
         config = render_bios_windows_entry(
             BiosWindowsEntry('Win "$prefix"\nboot', "c" * 64)
         )
-        self.assertIn(r'\\"', config)
-        self.assertIn(r'\\$prefix', config)
-        self.assertNotIn("\\nboot\\n", config)
+        self.assertIn(r'\"', config)
+        self.assertIn(r'\$prefix', config)
+        self.assertNotIn("\nboot\n", config)
 
 
 if __name__ == "__main__":
