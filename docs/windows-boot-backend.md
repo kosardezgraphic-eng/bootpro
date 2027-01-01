@@ -146,10 +146,13 @@ Implemented:
 - UI selection limited to mounted FAT32 partitions on USB devices.
 - Safe extraction of the four wimboot inputs to a unique folder on FAT32.
 - Local-only iPXE menu generator with filename/metadata sanitization.
-- Pinned iPXE and wimboot build/fetch scripts and QEMU test foundations.
+- Pinned iPXE and wimboot build/fetch scripts; GRUB builds include UDF and
+  loopback readers; the build scripts assemble iPXE and wimboot into the
+  intended UEFI/BIOS USB directory layout.
 
 Not complete:
-- Production GRUB Windows menu entries and firmware-specific wimboot handoff.
+- UEFI/BIOS QEMU tests with official Windows 10 and Windows 11 ISO images.
+- Production validation of firmware-specific wimboot handoff.
 - QEMU boot using a real Windows 10/11 `boot.wim`.
 - WinPE access to the complete installation source on NTFS.
 - Automatic Windows Setup launch and clean return/reboot behavior.
