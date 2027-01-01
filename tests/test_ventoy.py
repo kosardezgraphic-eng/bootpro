@@ -67,6 +67,39 @@ class VentoyCopySafetyTests(unittest.TestCase):
         self.assertEqual(command[0], "lsblk")
         self.assertNotIn("format", " ".join(command).casefold())
 
+    def test_windows_discovery_uses_read_only_volume_queries(self):
+        payload = [{
+            "DiskDevice": "PhysicalDrive2",
+            "Mountpoint": "E:\\\\",
+            "Label": "Ventoy",
+            "Filesystem": "exFAT",
+            "SizeBytes": 123456,
+        }]
+        completed = Mock(stdout=json.dumps(payload))
+        with patch("bootpro.core.ventoy.platform.system", return_value="Windows"), \
+             patch("bootpro.core.ventoy.subprocess.run", return_value=completed) as run:
+            found = list_ventoy_partitions()
+        self.assertEqual(len(found), 1)
+        self.assertEqual(found[0].disk_device, "PhysicalDrive2")
+        self.assertEqual(found[0].label, "Ventoy")
+        command = " ".join(run.call_args.args[0]).casefold()
+        self.assertIn("get-partition", command)
+        self.assertNotIn("format-volume", command)
+        self.assertNotIn("clear-disk", command)
+
+    def test_copy_rejects_insufficient_space_before_creating_partial_file(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "large.iso"
+            destination = root / "usb"
+            destination.mkdir()
+            source.write_bytes(b"iso data")
+            with patch("bootpro.core.ventoy.shutil.disk_usage") as usage:
+                usage.return_value.free = 1
+                with self.assertRaises(OSError):
+                    copy_iso_without_overwrite(source, destination)
+            self.assertEqual(list(destination.iterdir()), [])
+
     def test_rejects_non_iso_source(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
