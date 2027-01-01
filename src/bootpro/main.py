@@ -10,12 +10,15 @@ from PySide6.QtWidgets import (
 )
 
 from bootpro import __version__
-from bootpro.core.disks import list_removable_disks
-from bootpro.core.iso import IsoEntry, scan_iso_files
 from bootpro.boot.windows_iso import IsoInspectionError, inspect_windows_iso
-from bootpro.core.ventoy import (
-    VentoyPartition, copy_iso_without_overwrite, list_ventoy_partitions,
+from bootpro.boot.windows_stage import (
+    WindowsBootStageError,
+    stage_windows_boot_payload,
 )
+from bootpro.core.disks import (
+    BootPartition, list_removable_disks, list_removable_partitions,
+)
+from bootpro.core.iso import IsoEntry, scan_iso_files
 
 
 TEXT = {
@@ -28,35 +31,40 @@ TEXT = {
         "inspect_result": "نتیجه بررسی فقط‌خواندنی ISO",
         "yes": "بله",
         "no": "خیر",
-        "ventoy_label": "پارتیشن داده Ventoy (فقط کپی فایل)",
-        "refresh_ventoy": "بروزرسانی پارتیشن‌ها",
-        "copy_iso": "کپی ISO انتخاب‌شده به Ventoy",
-        "no_ventoy": "پارتیشن داده Ventoy نصب‌شده و متصل پیدا نشد.",
-        "copy_confirm": "فایل ISO بدون فرمت یا پاک‌کردن اطلاعات به این پارتیشن کپی می‌شود. ادامه می‌دهید؟",
-        "copy_done": "کپی انجام شد: {}\\nSHA-256: {}",
-        "copy_error": "کپی انجام نشد: {}",
-        "copy_none": "ابتدا ISO و پارتیشن Ventoy را انتخاب کنید.",
-        "fat32_limit": "این فایل بیش از محدودیت ۴ گیگابایتی FAT32 است. از پارتیشن exFAT یا NTFS استفاده کنید.",
+        "refresh_usb": "بروزرسانی فلش‌ها",
+        "refresh_partitions": "بروزرسانی پارتیشن‌ها",
+        "partition_label": "پارتیشن بوت FAT32 روی USB",
+        "no_partition": "پارتیشن FAT32 متصل روی فلش USB پیدا نشد.",
+        "stage": "آماده‌سازی فایل‌های بوت ویندوز",
+        "stage_confirm": (
+            "چهار فایل بوت ویندوز از ISO انتخاب‌شده فقط در پارتیشن FAT32 انتخابی کپی می‌شوند. "
+            "ISO اصلی تغییر نمی‌کند و هیچ پارتیشنی فرمت یا پاک نمی‌شود. ادامه می‌دهید؟"
+        ),
+        "stage_done": "فایل‌های بوت آماده شدند:\n{}\nSHA-256 ISO: {}",
+        "stage_error": "آماده‌سازی انجام نشد: {}",
+        "stage_none": "ابتدا یک ISO و پارتیشن FAT32 روی فلش USB انتخاب کنید.",
         "iso_label": "فایل ISO",
-        "windows_media": "ساختار رسانه نصب ویندوز",
+        "windows_media": "رسانه نصب ویندوز",
         "uefi_structure": "ساختار بوت UEFI x64",
         "bios_structure": "ورودی بوت BIOS",
         "bcd": "فایل BOOT/BCD",
+        "boot_sdi": "فایل BOOT/BOOT.SDI",
+        "boot_wim": "فایل SOURCES/BOOT.WIM",
         "sha256": "هش SHA-256",
         "preflight_only": "این بررسی فقط ساختار ISO را کنترل می‌کند و Windows Setup را اجرا نمی‌کند.",
-        "backend_missing": "موتور واقعی بوت ISO ویندوز هنوز در این نسخه نصب نشده است.",
-        "read_only": "فایل ISO فقط‌خواندنی باز شد؛ هیچ دیسک یا پارتیشنی تغییر نکرد.",
+        "backend_missing": "موتور نهایی بوت و اجرای Windows Setup هنوز تکمیل نشده است.",
+        "read_only": "ISO فقط‌خواندنی بررسی شد؛ هیچ دیسک یا پارتیشنی تغییر نکرد.",
         "folder": "انتخاب پوشه ISO",
-        "refresh": "بروزرسانی فلش‌ها",
-        "disk": "فلش USB (فقط شناسایی)",
-        "mode_info": (
-            "حالت UEFI/GPT یا Legacy/MBR را Firmware سیستم تعیین می‌کند؛ BootPro فقط حالت فعلی را تشخیص می‌دهد. "
-            "اگر فلش از قبل Ventoy داشته باشد، ISO را بدون فرمت به آن کپی کنید؛ بوت را Ventoy انجام می‌دهد. برای GPT ورودی UEFI فلش را انتخاب کنید؛ برای MBR فقط در صورت پشتیبانی، Legacy/CSM. برای ISO رسمی ویندوز در صورت مشکل حالت عادی، W را برای WIMBOOT بزنید."
-        ),
+        "disk": "دیسک‌های USB شناسایی‌شده (فقط‌خواندنی)",
         "count": "تعداد فایل‌های ISO: {}",
-        "empty": "پوشه ISO را انتخاب کنید یا فلش را برای مشاهده فایل‌ها اسکن کنید.",
-        "safe": "هیچ دیسکی پاک، فرمت یا پارتیشن‌بندی نمی‌شود. کپی ISO فقط با تأیید شما انجام می‌شود و فایل موجود بازنویسی نخواهد شد.",
+        "empty": "پوشه ISO را انتخاب کنید تا فایل‌ها فهرست شوند.",
+        "safe": (
+            "BootPro مستقل از Ventoy است. شناسایی دیسک‌ها فقط‌خواندنی است. "
+            "در این مرحله فقط فایل‌های بوت به پارتیشن FAT32 انتخابی کپی می‌شوند؛ "
+            "هیچ دیسکی پاک، فرمت یا پارتیشن‌بندی نمی‌شود."
+        ),
         "no_disks": "فلش USB شناسایی نشد.",
+        "fat32_only": "فقط پارتیشن FAT32 روی دیسک USB قابل انتخاب است.",
     },
     "en": {
         "title": "BootPro Multiboot USB Manager",
@@ -67,35 +75,41 @@ TEXT = {
         "inspect_result": "Read-only ISO inspection result",
         "yes": "Yes",
         "no": "No",
-        "ventoy_label": "Ventoy data partition (file copy only)",
-        "refresh_ventoy": "Refresh volumes",
-        "copy_iso": "Copy selected ISO to Ventoy",
-        "no_ventoy": "No mounted existing Ventoy data partition was found.",
-        "copy_confirm": "The ISO will be copied to this partition without formatting or deleting existing data. Continue?",
-        "copy_done": "Copy complete: {}\\nSHA-256: {}",
-        "copy_error": "Copy failed: {}",
-        "copy_none": "Select an ISO and a Ventoy partition first.",
-        "fat32_limit": "This ISO exceeds FAT32's 4 GiB file-size limit. Use an exFAT or NTFS data partition.",
+        "refresh_usb": "Refresh USB devices",
+        "refresh_partitions": "Refresh partitions",
+        "partition_label": "FAT32 boot partition on USB",
+        "no_partition": "No mounted FAT32 partition on a USB device was found.",
+        "stage": "Stage Windows boot files",
+        "stage_confirm": (
+            "Only the four Windows boot files will be copied from the selected ISO "
+            "to the selected FAT32 partition. The original ISO stays unchanged. "
+            "No partition will be formatted or erased. Continue?"
+        ),
+        "stage_done": "Boot files staged:\n{}\nISO SHA-256: {}",
+        "stage_error": "Staging failed: {}",
+        "stage_none": "Select an ISO and a FAT32 partition on a USB device first.",
         "iso_label": "ISO file",
-        "windows_media": "Windows installer structure",
+        "windows_media": "Windows installer media",
         "uefi_structure": "UEFI x64 boot structure",
         "bios_structure": "BIOS boot entry",
         "bcd": "BOOT/BCD file",
+        "boot_sdi": "BOOT/BOOT.SDI file",
+        "boot_wim": "SOURCES/BOOT.WIM file",
         "sha256": "SHA-256",
         "preflight_only": "This checks ISO structure only; it does not launch Windows Setup.",
-        "backend_missing": "The real Windows ISO boot backend is not installed in this build.",
-        "read_only": "The ISO was opened read-only; no disk or partition was changed.",
+        "backend_missing": "The final Windows boot and Setup launch engine is not complete yet.",
+        "read_only": "The ISO was inspected read-only; no disk or partition was changed.",
         "folder": "Choose ISO folder",
-        "refresh": "Refresh USB devices",
-        "disk": "USB device (read-only detection)",
-        "mode_info": (
-            "The system firmware determines UEFI/GPT or Legacy/MBR boot mode; BootPro only detects the active mode. "
-            "If the USB already has Ventoy installed, BootPro copies ISOs without formatting; Ventoy performs the boot. Choose the USB's UEFI entry for GPT, or Legacy/CSM for MBR only where supported. For an official Windows ISO, press W in Ventoy for the WIMBOOT fallback if normal mode fails."
-        ),
+        "disk": "Detected USB devices (read-only)",
         "count": "ISO files: {}",
-        "empty": "Choose an ISO folder or scan a USB device to list its files.",
-        "safe": "No disk is erased, formatted, or partitioned. ISO copying requires your confirmation and never overwrites an existing file.",
+        "empty": "Choose an ISO folder to list files.",
+        "safe": (
+            "BootPro is independent of Ventoy. Disk discovery is read-only. "
+            "At this stage only Windows boot files are copied to the selected FAT32 "
+            "partition; no disk is erased, formatted, or partitioned."
+        ),
         "no_disks": "No USB devices detected.",
+        "fat32_only": "Only FAT32 partitions on USB disks can be selected.",
     },
 }
 
@@ -106,8 +120,8 @@ class BootProWindow(QMainWindow):
         self.language = "fa"
         self.iso_root: Path | None = None
         self.iso_entries: list[IsoEntry] = []
-        self.ventoy_partitions: list[VentoyPartition] = []
-        self.setMinimumSize(760, 520)
+        self.boot_partitions: list[BootPartition] = []
+        self.setMinimumSize(820, 600)
 
         root = QWidget()
         layout = QVBoxLayout(root)
@@ -140,25 +154,18 @@ class BootProWindow(QMainWindow):
         disk_row.addWidget(self.refresh_button)
         layout.addLayout(disk_row)
 
-        self.ventoy_label = QLabel()
-        layout.addWidget(self.ventoy_label)
-        ventoy_row = QHBoxLayout()
-        self.ventoy_box = QComboBox()
-        ventoy_row.addWidget(self.ventoy_box, 1)
-        self.refresh_ventoy_button = QPushButton()
-        self.refresh_ventoy_button.clicked.connect(self.refresh_ventoy)
-        ventoy_row.addWidget(self.refresh_ventoy_button)
-        self.copy_iso_button = QPushButton()
-        self.copy_iso_button.clicked.connect(self.copy_selected_iso)
-        ventoy_row.addWidget(self.copy_iso_button)
-        layout.addLayout(ventoy_row)
-
-        self.mode_info_label = QLabel()
-        self.mode_info_label.setWordWrap(True)
-        self.mode_info_label.setStyleSheet(
-            "padding: 10px; background: #e8f1fb; color: #17324d; border-radius: 6px"
-        )
-        layout.addWidget(self.mode_info_label)
+        self.partition_label = QLabel()
+        layout.addWidget(self.partition_label)
+        partition_row = QHBoxLayout()
+        self.partition_box = QComboBox()
+        partition_row.addWidget(self.partition_box, 1)
+        self.refresh_partitions_button = QPushButton()
+        self.refresh_partitions_button.clicked.connect(self.refresh_partitions)
+        partition_row.addWidget(self.refresh_partitions_button)
+        self.stage_button = QPushButton()
+        self.stage_button.clicked.connect(self.stage_selected_iso)
+        partition_row.addWidget(self.stage_button)
+        layout.addLayout(partition_row)
 
         actions = QHBoxLayout()
         self.folder_button = QPushButton()
@@ -179,7 +186,7 @@ class BootProWindow(QMainWindow):
         self.setCentralWidget(root)
         self.apply_language()
         self.refresh_disks()
-        self.refresh_ventoy()
+        self.refresh_partitions()
 
     def t(self, key: str) -> str:
         return TEXT[self.language][key]
@@ -189,11 +196,10 @@ class BootProWindow(QMainWindow):
         self.heading.setText(self.t("title"))
         self.safe_label.setText(self.t("safe"))
         self.disk_label.setText(self.t("disk"))
-        self.mode_info_label.setText(self.t("mode_info"))
-        self.refresh_button.setText(self.t("refresh"))
-        self.ventoy_label.setText(self.t("ventoy_label"))
-        self.refresh_ventoy_button.setText(self.t("refresh_ventoy"))
-        self.copy_iso_button.setText(self.t("copy_iso"))
+        self.partition_label.setText(self.t("partition_label"))
+        self.refresh_button.setText(self.t("refresh_usb"))
+        self.refresh_partitions_button.setText(self.t("refresh_partitions"))
+        self.stage_button.setText(self.t("stage"))
         self.folder_button.setText(self.t("folder"))
         self.scan_button.setText(self.t("scan"))
         self.inspect_button.setText(self.t("inspect"))
@@ -210,6 +216,8 @@ class BootProWindow(QMainWindow):
     def change_language(self) -> None:
         self.language = self.language_box.currentData()
         self.apply_language()
+        self.refresh_disks()
+        self.refresh_partitions()
 
     def refresh_disks(self) -> None:
         self.disk_box.clear()
@@ -225,58 +233,26 @@ class BootProWindow(QMainWindow):
         except Exception as exc:
             self.disk_box.addItem(f"Detection error: {exc}", "")
 
-    def refresh_ventoy(self) -> None:
-        self.ventoy_box.clear()
-        self.ventoy_partitions = []
+    def refresh_partitions(self) -> None:
+        self.partition_box.clear()
+        self.boot_partitions = []
         try:
-            self.ventoy_partitions = list_ventoy_partitions()
-            for partition in self.ventoy_partitions:
-                label = partition.label or "Ventoy"
-                self.ventoy_box.addItem(
-                    f"{partition.mountpoint} — {label} ({partition.filesystem})",
-                    str(partition.mountpoint),
+            all_partitions = list_removable_partitions()
+            self.boot_partitions = [
+                part for part in all_partitions
+                if part.filesystem.casefold() in {"vfat", "fat", "fat32"}
+            ]
+            for part in self.boot_partitions:
+                label = part.label or "FAT32"
+                self.partition_box.addItem(
+                    f"{part.disk_name} | {part.device} | {part.mountpoint} | "
+                    f"{label} | {part.size_gib:.1f} GiB",
+                    str(part.mountpoint),
                 )
-            if not self.ventoy_partitions:
-                self.ventoy_box.addItem(self.t("no_ventoy"), "")
+            if not self.boot_partitions:
+                self.partition_box.addItem(self.t("no_partition"), "")
         except Exception as exc:
-            self.ventoy_box.addItem(f"Detection error: {exc}", "")
-
-    def copy_selected_iso(self) -> None:
-        row = self.iso_list.currentRow()
-        destination = self.ventoy_box.currentData()
-        if row < 0 or row >= len(self.iso_entries) or not destination:
-            QMessageBox.information(self, self.t("title"), self.t("copy_none"))
-            return
-        selected_partition = next(
-            (part for part in self.ventoy_partitions
-             if str(part.mountpoint) == str(destination)),
-            None,
-        )
-        if (
-            selected_partition
-            and selected_partition.filesystem.casefold() in {"vfat", "fat", "fat32"}
-            and self.iso_entries[row].size_bytes >= 4 * 1024 ** 3
-        ):
-            QMessageBox.warning(self, self.t("copy_iso"), self.t("fat32_limit"))
-            return
-        answer = QMessageBox.question(
-            self, self.t("copy_iso"), self.t("copy_confirm"),
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No,
-        )
-        if answer != QMessageBox.StandardButton.Yes:
-            return
-        try:
-            result = copy_iso_without_overwrite(self.iso_entries[row].path, destination)
-        except Exception as exc:
-            QMessageBox.warning(
-                self, self.t("copy_iso"), self.t("copy_error").format(exc)
-            )
-            return
-        QMessageBox.information(
-            self, self.t("copy_iso"),
-            self.t("copy_done").format(result.destination, result.sha256),
-        )
+            self.partition_box.addItem(f"Detection error: {exc}", "")
 
     def choose_folder(self) -> None:
         folder = QFileDialog.getExistingDirectory(self, self.t("folder"))
@@ -311,13 +287,13 @@ class BootProWindow(QMainWindow):
             return
 
         yes, no = self.t("yes"), self.t("no")
-        status = yes if report.is_windows_installer else no
         lines = [
             f"{self.t('iso_label')}: {report.path.name}",
-            f"{self.t('windows_media')}: {status}",
+            f"{self.t('windows_media')}: {yes if report.is_windows_installer else no}",
             f"{self.t('uefi_structure')}: {yes if report.uefi_x64_ready else no}",
             f"{self.t('bios_structure')}: {yes if report.legacy_bios_ready else no}",
             f"{self.t('bcd')}: {yes if report.boot_bcd else no}",
+            f"{self.t('boot_wim')}: {yes if report.boot_wim else no}",
             f"{self.t('sha256')}: {report.sha256}",
             "",
             self.t("preflight_only"),
@@ -325,6 +301,53 @@ class BootProWindow(QMainWindow):
             self.t("read_only"),
         ]
         QMessageBox.information(self, self.t("inspect_result"), "\n".join(lines))
+
+    def stage_selected_iso(self) -> None:
+        row = self.iso_list.currentRow()
+        mountpoint = self.partition_box.currentData()
+        if row < 0 or row >= len(self.iso_entries) or not mountpoint:
+            QMessageBox.information(self, self.t("title"), self.t("stage_none"))
+            return
+        partition = next(
+            (part for part in self.boot_partitions
+             if str(part.mountpoint) == str(mountpoint)),
+            None,
+        )
+        if partition is None or partition.filesystem.casefold() not in {
+            "vfat", "fat", "fat32"
+        }:
+            QMessageBox.warning(self, self.t("stage"), self.t("fat32_only"))
+            return
+        iso = self.iso_entries[row]
+        confirmation = (
+            f"{self.t('stage_confirm')}\n\n"
+            f"USB: {partition.disk_name}\n"
+            f"Device: {partition.device}\n"
+            f"Partition: {partition.mountpoint}\n"
+            f"ISO: {iso.path.name}"
+        )
+        answer = QMessageBox.question(
+            self, self.t("stage"), confirmation,
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            result = stage_windows_boot_payload(iso.path, partition.mountpoint)
+        except (WindowsBootStageError, IsoInspectionError, OSError) as exc:
+            QMessageBox.warning(
+                self, self.t("stage"), self.t("stage_error").format(exc)
+            )
+            return
+        files = "\n".join(
+            f"{item.destination.name}: {item.size_bytes} bytes"
+            for item in result.files
+        )
+        QMessageBox.information(
+            self, self.t("stage"),
+            self.t("stage_done").format(files, result.iso_sha256),
+        )
 
 
 def main() -> None:
