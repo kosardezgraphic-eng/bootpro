@@ -11,7 +11,7 @@ The CI pipeline produces these separately labeled assets:
 - `BootPro-UEFI-USB-Boot-Files`: GRUB EFI fallback loader, local iPXE EFI loader, verified wimboot, and iPXE/wimboot provenance materials.
 - `BootPro-wimboot-2.9.0`: checksum-verified wimboot binary and matching source archive.
 
-These assets are **not** a finished multiboot USB product. The desktop manager can inspect Windows ISO files and stage selected Windows PE boot inputs onto an already-mounted FAT32 partition. The firmware-specific Windows boot handoff is not yet validated with official Windows 10/11 media. Windows Setup source access, final USB writer, and data-preserving updater are still under development.
+These assets are **not** a finished multiboot USB product. The desktop manager can inspect Windows ISO files and stage selected Windows PE boot inputs onto an already-mounted FAT32 partition. The firmware-specific Windows boot handoff is not yet validated with official Windows 10/11 media. Windows Setup source access and the initial USB writer are still under development. A limited UEFI boot-file updater is present; it preserves ISO and user data but does not update the BIOS MBR.
 
 ## Publish a draft release page
 
