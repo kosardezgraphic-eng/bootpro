@@ -55,7 +55,7 @@ class WindowsBootStageTests(unittest.TestCase):
             data_root = root / "bootdata"
             data_root.mkdir()
             custom_wim = root / "custom-boot.wim"
-            custom_wim.write_bytes(b"MSWIM\\x00\\x00\\x00" + b"BootPro customized WinPE")
+            custom_wim.write_bytes(b"MSWIM\x00\x00\x00" + b"BootPro customized WinPE")
             boot_partition = BootPartition(
                 "/dev/sdb", "Test USB", "/dev/sdb1", destination,
                 "BOOT", "vfat", 128 * 1024 * 1024,
@@ -108,7 +108,7 @@ class WindowsBootStageTests(unittest.TestCase):
             data_root = root / "bootdata"
             data_root.mkdir()
             custom_wim = root / "custom-boot.wim"
-            custom_wim.write_bytes(b"MSWIM\\x00\\x00\\x00" + b"custom")
+            custom_wim.write_bytes(b"MSWIM\x00\x00\x00" + b"custom")
             boot_partition = BootPartition(
                 "/dev/sdb", "Test USB", "/dev/sdb1", destination,
                 "BOOT", "vfat", 128 * 1024 * 1024,
