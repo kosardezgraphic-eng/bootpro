@@ -31,17 +31,17 @@ def render_bios_windows_entry(entry: BiosWindowsEntry) -> str:
     title = _quote_grub(entry.title)
     return "\n".join([
         f"menuentry {title} {{",
-        '    if [ "$grub_platform" != "pc" ]; then',
+        '    if [ "$grub_platform" = "pc" ]; then',
+        "        linux16 /BootPro/Tools/wimboot",
+        "        initrd16 \\",
+        f"            newc:bootmgr:{folder}/bootmgr \\",
+        f"            newc:BCD:{folder}/BCD \\",
+        f"            newc:boot.sdi:{folder}/boot.sdi \\",
+        f"            newc:boot.wim:{folder}/boot.wim",
+        "    else",
         '        echo "This entry requires Legacy BIOS boot."',
         "        sleep 4",
-        "        return",
         "    fi",
-        "    linux16 /BootPro/Tools/wimboot",
-        "    initrd16 \\",
-        f"        newc:bootmgr:{folder}/bootmgr \\",
-        f"        newc:BCD:{folder}/BCD \\",
-        f"        newc:boot.sdi:{folder}/boot.sdi \\",
-        f"        newc:boot.wim:{folder}/boot.wim",
         "}",
     ])
 
