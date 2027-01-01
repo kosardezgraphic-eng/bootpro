@@ -112,7 +112,7 @@ def _write_generated_file(path: Path, content: str) -> None:
     if temporary.exists() or temporary.is_symlink():
         raise WindowsBootStageError(f"Temporary file already exists: {temporary}")
     try:
-        with temporary.open("x", encoding="utf-8", newline="\\n") as output:
+        with temporary.open("x", encoding="utf-8", newline="\n") as output:
             output.write(content)
             output.flush()
             os.fsync(output.fileno())
@@ -250,7 +250,7 @@ def stage_windows_boot_payload(
     metadata_path = target / "metadata.json"
     with metadata_path.open("x", encoding="utf-8") as output:
         json.dump(metadata, output, ensure_ascii=False, sort_keys=True, indent=2)
-        output.write("\\n")
+        output.write("\n")
         output.flush()
         os.fsync(output.fileno())
 
