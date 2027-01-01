@@ -26,6 +26,14 @@ class BootComponentStagingTests(unittest.TestCase):
         self.assertIn('"$BIOS_TOOLS/wimboot"', script)
         self.assertIn("sha256sum --check --status", script)
 
+    def test_uefi_qemu_script_checks_grub_to_ipxe_local_file_handoff(self):
+        script = (ROOT / "scripts/test-uefi-ipxe-qemu.sh").read_text(encoding="utf-8")
+        self.assertIn("OVMF_CODE", script)
+        self.assertIn("BOOTPRO_IPXE_LOCAL_MENU_OK", script)
+        self.assertIn("BOOTPRO_IPXE_LOCAL_FILE_OK", script)
+        self.assertIn("BOOTPRO_IPXE_LOCAL_FILE_FAILED", script)
+        self.assertIn("local-test.txt", script)
+
     def test_ipxe_menu_uses_firmware_local_files_and_wimboot(self):
         menu = (ROOT / "src/bootpro/boot/ipxe.py").read_text(encoding="utf-8")
         self.assertIn("file:{folder}/boot.wim", menu)
