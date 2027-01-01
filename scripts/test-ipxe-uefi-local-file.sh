@@ -63,6 +63,7 @@ cp "$EFI_VARS_TEMPLATE" "$VARS"
 set +e
 timeout 30s qemu-system-x86_64 \
   -machine q35 \
+  -cpu max \
   -m 1024 \
   -drive if=pflash,format=raw,readonly=on,file="$EFI_CODE" \
   -drive if=pflash,format=raw,file="$VARS" \
