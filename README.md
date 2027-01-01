@@ -2,24 +2,49 @@
 
 Cross-platform multiboot USB project for Windows and Linux.
 
-> **Development status:** early foundation / preview. This branch provides a bilingual desktop shell, ISO discovery, removable-disk inventory and GRUB menu generation. It does **not yet write partition tables or install a bootloader**. Do not use it to prepare production USB media yet.
+> **Development status:** early foundation / preview. This branch provides a bilingual desktop shell, ISO discovery, read-only removable-device inventory and starter GRUB menu generation. It is not yet a production-ready multiboot USB builder.
 
-## Planned workflow
-1. Select a removable USB device.
-2. Choose MBR (Legacy BIOS + compatible UEFI) or GPT (UEFI).
-3. Install the BootPro boot files while preserving an ISO data partition.
-4. Copy any number of ISO images into `/ISO` (subfolders supported).
-5. Boot and select an image from the generated menu.
+## Intended Windows installation flow
+
+1. Keep Windows ISO files on the BootPro data volume. The ISO files are not rewritten when choosing an installation mode.
+2. Select Windows 11 from the BootPro boot menu.
+3. Boot Windows Setup using the firmware mode that matches the intended installation:
+   - **GPT / UEFI:** the USB must itself have been started through its UEFI boot entry.
+   - **MBR / Legacy BIOS:** the USB must have been started through its Legacy/CSM boot entry.
+4. If Windows Setup reports a firmware/partition-style mismatch, restart and boot the same USB through the appropriate firmware entry. No ISO replacement or USB reformat is required.
+
+**Important firmware limitation:** GRUB cannot change a machine from UEFI to Legacy BIOS, or vice versa. A menu choice can validate and explain the current mode, but it cannot transform it. On UEFI systems, the GRUB `fwsetup` entry can request entry to firmware settings when supported; the user may still need to change the boot configuration and select the USB again.
+
+## Current implementation status
+
+- Bilingual PySide6 desktop shell.
+- Recursive ISO discovery.
+- Read-only USB inventory on Windows and Linux.
+- GRUB menu reports whether it was started as UEFI or Legacy BIOS.
+- On UEFI, the GRUB menu exposes a firmware-settings action (`fwsetup`) where supported.
+- The desktop manager no longer presents MBR/GPT as a USB partitioning choice.
+
+## Not implemented yet
+
+- Real Windows ISO boot/chainloading. Generic GRUB loopback does not reliably boot arbitrary Windows installer ISOs. A dedicated, tested Windows boot backend is still required.
+- A true in-installer "return to BootPro and retry" integration.
+- USB partitioning, formatting, bootloader installation, or any disk-writing operation.
+- Secure Boot signing and physical-hardware validation.
+
+## Safety
+
+BootPro in this preview does not erase, format, repartition, or convert any disk. It does not run DiskPart `clean`, `format`, or `convert` commands. Disk inventory is read-only.
+
+Windows 11's supported installation path is UEFI + GPT. Legacy BIOS + MBR is not an officially supported Windows 11 installation configuration.
 
 ## Run from source
+
 - Python 3.10+
 - `python -m venv .venv`
 - Activate the environment
 - `pip install -e .`
 - `bootpro`
 
-## Safety
-Disk-writing support is intentionally not enabled in this preview. Device inventory is read-only. Windows ISO boot requires a dedicated chainloading implementation; generic GRUB loopback is not a reliable Windows installer solution. Secure Boot signing and firmware-specific testing are also pending.
-
 ## Build
+
 GitHub Actions builds Windows and Linux desktop artifacts on pushes and tags.

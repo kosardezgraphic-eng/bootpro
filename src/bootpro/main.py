@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QApplication, QFileDialog, QComboBox, QHBoxLayout, QLabel, QListWidget,
+    QApplication, QFileDialog, QHBoxLayout, QLabel, QListWidget,
     QMainWindow, QMessageBox, QPushButton, QVBoxLayout, QWidget,
 )
 
@@ -20,32 +20,30 @@ TEXT = {
         "scan": "اسکن ISOها",
         "folder": "انتخاب پوشه ISO",
         "refresh": "بروزرسانی فلش‌ها",
-        "disk": "فلش USB",
-        "scheme": "نوع پارتیشن",
-        "mbr": "MBR — Legacy BIOS",
-        "gpt": "GPT — UEFI",
-        "mode": "زبان",
+        "disk": "فلش USB (فقط شناسایی)",
+        "mode_info": (
+            "انتخاب GPT یا MBR مربوط به حالت بوت نصب ویندوز است، نه پارتیشن‌بندی فلش. "
+            "این انتخاب در منوی بوت BootPro انجام می‌شود. این نسخه هنوز بوت واقعی ISO ویندوز را پیاده‌سازی نکرده است."
+        ),
         "count": "تعداد فایل‌های ISO: {}",
         "empty": "پوشه ISO را انتخاب کنید یا فلش را برای مشاهده فایل‌ها اسکن کنید.",
-        "safe": "نسخه آزمایشی: شناسایی دیسک فقط‌خواندنی است؛ عملیات پارتیشن‌بندی و نصب بوت‌لودر هنوز فعال نیست.",
+        "safe": "نسخه آزمایشی: شناسایی دیسک فقط‌خواندنی است؛ هیچ دیسکی پاک، فرمت یا پارتیشن‌بندی نمی‌شود.",
         "no_disks": "فلش USB شناسایی نشد.",
-        "confirm": "این نسخه هنوز روی فلش چیزی نمی‌نویسد.",
     },
     "en": {
         "title": "BootPro Multiboot USB Manager",
         "scan": "Scan ISO files",
         "folder": "Choose ISO folder",
         "refresh": "Refresh USB devices",
-        "disk": "USB device",
-        "scheme": "Partition scheme",
-        "mbr": "MBR — Legacy BIOS",
-        "gpt": "GPT — UEFI",
-        "mode": "Language",
+        "disk": "USB device (read-only detection)",
+        "mode_info": (
+            "GPT/MBR selection describes the Windows installer boot mode, not the USB partitioning. "
+            "It belongs in the BootPro boot menu. Real Windows ISO boot is not implemented in this preview."
+        ),
         "count": "ISO files: {}",
         "empty": "Choose an ISO folder or scan a USB device to list its files.",
-        "safe": "Preview build: disk detection is read-only; partitioning and bootloader installation are not enabled yet.",
+        "safe": "Preview build: device detection is read-only. No disk is erased, formatted, or partitioned.",
         "no_disks": "No USB devices detected.",
-        "confirm": "This preview does not write to USB devices.",
     },
 }
 
@@ -73,7 +71,9 @@ class BootProWindow(QMainWindow):
 
         self.safe_label = QLabel()
         self.safe_label.setWordWrap(True)
-        self.safe_label.setStyleSheet("padding: 10px; background: #fff3cd; color: #594300; border-radius: 6px")
+        self.safe_label.setStyleSheet(
+            "padding: 10px; background: #fff3cd; color: #594300; border-radius: 6px"
+        )
         layout.addWidget(self.safe_label)
 
         self.disk_label = QLabel()
@@ -86,14 +86,12 @@ class BootProWindow(QMainWindow):
         disk_row.addWidget(self.refresh_button)
         layout.addLayout(disk_row)
 
-        self.scheme_label = QLabel()
-        layout.addWidget(self.scheme_label)
-        self.scheme_box = QComboBox()
-        disk_row2 = QHBoxLayout()
-        self.scheme_box.addItem("MBR — Legacy BIOS", "mbr")
-        self.scheme_box.addItem("GPT — UEFI", "gpt")
-        disk_row2.addWidget(self.scheme_box)
-        layout.addLayout(disk_row2)
+        self.mode_info_label = QLabel()
+        self.mode_info_label.setWordWrap(True)
+        self.mode_info_label.setStyleSheet(
+            "padding: 10px; background: #e8f1fb; color: #17324d; border-radius: 6px"
+        )
+        layout.addWidget(self.mode_info_label)
 
         actions = QHBoxLayout()
         self.folder_button = QPushButton()
@@ -120,12 +118,17 @@ class BootProWindow(QMainWindow):
         self.heading.setText(self.t("title"))
         self.safe_label.setText(self.t("safe"))
         self.disk_label.setText(self.t("disk"))
-        self.scheme_label.setText(self.t("scheme"))
+        self.mode_info_label.setText(self.t("mode_info"))
         self.refresh_button.setText(self.t("refresh"))
         self.folder_button.setText(self.t("folder"))
         self.scan_button.setText(self.t("scan"))
         self.count_label.setText(self.t("count").format(self.iso_list.count()))
-        self.iso_list.setLayoutDirection(Qt.LayoutDirection.RightToLeft if self.language == "fa" else Qt.LayoutDirection.LeftToRight)
+        direction = (
+            Qt.LayoutDirection.RightToLeft
+            if self.language == "fa"
+            else Qt.LayoutDirection.LeftToRight
+        )
+        self.iso_list.setLayoutDirection(direction)
         if self.iso_list.count() == 0:
             self.iso_list.setToolTip(self.t("empty"))
 
@@ -138,12 +141,15 @@ class BootProWindow(QMainWindow):
         try:
             disks = list_removable_disks()
             for disk in disks:
-                self.disk_box.addItem(f"{disk.device} — {disk.name} ({disk.size_gib:.1f} GiB)", disk.device)
+                self.disk_box.addItem(
+                    f"{disk.device} — {disk.name} ({disk.size_gib:.1f} GiB)",
+                    disk.device,
+                )
             if not disks:
                 self.disk_box.addItem(self.t("no_disks"), "")
         except Exception as exc:
             self.disk_box.addItem(f"Detection error: {exc}", "")
-    
+
     def choose_folder(self) -> None:
         folder = QFileDialog.getExistingDirectory(self, self.t("folder"))
         if folder:
@@ -158,7 +164,9 @@ class BootProWindow(QMainWindow):
         self.iso_list.clear()
         for item in entries:
             size_gib = item.size_bytes / (1024 ** 3)
-            self.iso_list.addItem(f"{item.relative_path}  ({size_gib:.2f} GiB)")
+            self.iso_list.addItem(
+                f"{item.relative_path}  ({size_gib:.2f} GiB)"
+            )
         self.count_label.setText(self.t("count").format(len(entries)))
 
 

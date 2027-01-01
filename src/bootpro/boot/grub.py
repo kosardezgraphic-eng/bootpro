@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import PurePosixPath
+
 from .typing import GrubMenuItem
 
 
@@ -9,7 +10,11 @@ def _grub_quote(value: str) -> str:
 
 
 def render_grub_menu(items: list[GrubMenuItem]) -> str:
-    """Render a starter GRUB menu for Linux ISOs supporting loopback boot."""
+    """Render the BootPro starter menu and report the firmware mode used to boot GRUB.
+
+    GRUB cannot switch the machine between UEFI and Legacy BIOS. The mode is
+    determined by the firmware boot path used to start this USB device.
+    """
     lines = [
         "set timeout=10",
         "set default=0",
@@ -21,6 +26,26 @@ def render_grub_menu(items: list[GrubMenuItem]) -> str:
         "insmod ntfs",
         "insmod iso9660",
         "insmod loopback",
+        "",
+        "# Firmware mode is detected from the GRUB platform, not selected by changing the USB.",
+        'if [ "$grub_platform" = "efi" ]; then',
+        "    set bootpro_firmware_mode=UEFI",
+        "else",
+        "    set bootpro_firmware_mode=Legacy_BIOS",
+        "fi",
+        "",
+        'menuentry "BootPro: Firmware mode" {',
+        '    echo "BootPro was started in: $bootpro_firmware_mode"',
+        '    echo "GPT Windows installation requires UEFI boot."',
+        '    echo "MBR/Legacy Windows installation requires Legacy BIOS boot."',
+        "    sleep 8",
+        "}",
+        "",
+        'if [ "$grub_platform" = "efi" ]; then',
+        '    menuentry "BootPro: Enter UEFI Firmware Settings" {',
+        "        fwsetup",
+        "    }",
+        "fi",
         "",
         'menuentry "BootPro: Reboot" { reboot }',
         'menuentry "BootPro: Shutdown" { halt }',
@@ -41,6 +66,7 @@ def render_grub_menu(items: list[GrubMenuItem]) -> str:
 
 def save_grub_menu(items: list[GrubMenuItem], destination: str) -> None:
     from pathlib import Path
+
     path = Path(destination)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(render_grub_menu(items), encoding="utf-8")
