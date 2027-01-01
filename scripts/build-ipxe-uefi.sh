@@ -23,6 +23,7 @@ git -C "$IPXE_DIR" checkout --detach "$IPXE_COMMIT"
 
 mkdir -p "$IPXE_DIR/src/config/local"
 cat > "$IPXE_DIR/src/config/local/console.h" <<'EOF'
+FILE_LICENCE ( GPL2_OR_LATER );
 #define CONSOLE_SERIAL
 EOF
 
