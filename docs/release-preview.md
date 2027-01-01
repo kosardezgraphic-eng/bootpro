@@ -2,45 +2,45 @@
 
 ## What the preview contains
 
-The tag workflow attaches separately labeled engineering artifacts:
+The CI pipeline produces these separately labeled assets:
 
-- BootPro-Windows-x64.zip: PyInstaller desktop ISO manager for Windows.
-- BootPro-Linux-x64.tar.gz: PyInstaller desktop ISO manager for Linux.
-- BootPro-UEFI-x64-Stage1: standalone UEFI GRUB validation payload.
-- BootPro-Legacy-BIOS-Stage2: GRUB BIOS El Torito validation ISO and marker.
-- BootPro-iPXE-UEFI-Local-File-Test: experimental iPXE EFI binary and exact source/license report used by the local-file QEMU test.
-- BootPro-wimboot-2.9.0: SHA-256-verified wimboot binary, matching source archive, and build provenance.
+- `BootPro-Windows-x64.zip`: PyInstaller desktop ISO manager for Windows.
+- `BootPro-Linux-x64.tar.gz`: PyInstaller desktop ISO manager for Linux.
+- `BootPro-UEFI-x64-Stage1`: standalone UEFI GRUB stage-one payload.
+- `BootPro-Legacy-BIOS-Stage2`: GRUB BIOS validation payload.
+- `BootPro-iPXE-UEFI-Build`: pinned iPXE EFI binary, build information, license report, local configuration, and source archive.
+- `BootPro-wimboot-2.9.0`: checksum-verified wimboot binary and matching source archive.
 
-These are engineering preview assets, not a finished multiboot USB product. The desktop manager can inspect Windows ISO files and stage Windows PE boot inputs onto an existing mounted FAT32 USB partition. It does not prepare a blank USB. The complete Windows boot handoff, WinPE access to installation sources on NTFS, and Windows Setup launch are not yet validated.
+These assets are **not** a finished multiboot USB product. The desktop manager can inspect Windows ISO files and stage selected Windows PE boot inputs onto an already-mounted FAT32 partition. The complete Windows boot handoff, Windows Setup source access, final USB writer, and data-preserving updater are still under development.
 
 ## Publish a draft release page
 
-After CI for the exact commit is green, create and push a preview tag using the following commands:
+After CI for the exact commit is green, create and push a preview tag:
 
-    git fetch origin
-    git checkout feature/bootpro-cross-platform-installer
-    git pull --ff-only
-    git tag -a v0.1.0-preview.1 -m "BootPro 0.1.0 preview 1"
-    git push origin v0.1.0-preview.1
+```sh
+git fetch origin
+git checkout feature/bootpro-cross-platform-installer
+git pull --ff-only
+git tag -a v0.1.0-preview.1 -m "BootPro 0.1.0 preview 1"
+git push origin v0.1.0-preview.1
+```
 
-The tag-triggered workflow waits for application packaging, UEFI/OVMF, BIOS/SeaBIOS, iPXE local-file, and disposable MBR USB-image QEMU jobs. If every required job succeeds, it creates a **draft prerelease** on GitHub and attaches the artifact groups. Review the generated notes and files before publishing. Do not mark this preview as a stable release.
+The tag-triggered workflow waits for application packaging, UEFI/GRUB compilation, BIOS/GRUB compilation, and the pinned iPXE/wimboot build and license-provenance job. If every required job succeeds, it creates a **draft prerelease** on GitHub and attaches the build artifacts. Review the generated notes and files before publishing. Do not mark this preview as a stable release.
 
 ## Validation boundary
 
-- QEMU + OVMF validates the standalone UEFI GRUB start and the iPXE local FAT32-file test.
-- QEMU + SeaBIOS validates the Legacy BIOS GRUB start.
-- The disposable USB-image job tests an MBR disk image with FAT32 and NTFS partitions as virtual USB storage under SeaBIOS and OVMF.
-- None of these tests boots a real Windows 10/11 installation ISO through WinPE and Windows Setup.
-- None of these tests writes to a physical USB or internal disk.
-- No physical motherboard/USB acceptance test is represented by these CI results.
+- CI compiles UEFI and BIOS GRUB payloads and runs source-level tests.
+- CI builds pinned iPXE, runs its per-binary license audit, and verifies the wimboot release checksum.
+- QEMU firmware boot tests and disposable USB-image tests are intentionally excluded from CI; the project owner will perform manual USB/firmware validation.
+- CI does not prove that Windows Setup boots.
+- CI does not write to physical USB devices or internal disks.
+- No physical motherboard/USB acceptance test is represented by CI results.
 
 ## Required work before a stable release
 
-1. Pass iPXE UEFI local file access and full wimboot handoff tests using a real Windows boot.wim.
-2. Complete and validate the Legacy BIOS GRUB linux16/initrd16 wimboot path with real Windows media.
-3. Implement WinPE access to the unchanged ISO on NTFS, preferably via a tested WinPE PowerShell + StorageWMI Mount-DiskImage path or another supported method.
-4. Launch Windows Setup successfully from WinPE for supported Windows 10/11 media.
-5. Build the final MBR USB layout with FAT32 boot and NTFS data partitions; validate removable-media boot in BIOS and UEFI.
-6. Implement the blank-USB writer with strict USB identity checks and two explicit confirmations.
-7. Implement in-place BootPro updates that preserve ISO files and user data.
-8. Complete GRUB/iPXE/wimboot license compliance, physical-hardware tests, and a support matrix. Secure Boot remains unsupported until separately validated.
+1. Complete the independent Windows ISO boot backend and verify the iPXE/wimboot handoff.
+2. Prove ISO discovery, selected ISO handoff, WinPE media remount and Setup launch for supported Windows 10/11 media.
+3. Build the final MBR USB layout with FAT32 boot partition and NTFS data partition; validate BIOS and UEFI removable-media boot from the same USB manually.
+4. Implement a USB installer with device model/capacity display and two explicit confirmations, restricted to the selected USB only.
+5. Implement in-place BootPro updates that preserve ISO files and user data.
+6. Run physical-hardware tests and publish a support matrix. Secure Boot remains unsupported until separately validated.

@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+OUT="${OUT_DIR:-$ROOT/build/boot/Tools}"
+WORK="${WORK_DIR:-$ROOT/build/deps}"
+VERSION="v2.9.0"
+WIMBOOT_COMMIT="e5875648bd52a3b915ae54933d9adf8ac763baca"
+BINARY_SHA256="5f067ccdc4d084d5bf77b6c853bd0f8402dfc2b4cd1b103d358993ae97fae8e3"
+
+mkdir -p "$OUT" "$WORK"
+for tool in curl sha256sum git; do
+  command -v "$tool" >/dev/null || {
+    echo "ERROR: required tool missing: $tool" >&2
+    exit 1
+  }
+done
+
+curl --fail --location --retry 3 \
+  "https://github.com/ipxe/wimboot/releases/download/$VERSION/wimboot" \
+  --output "$WORK/wimboot"
+printf '%s  %s\n' "$BINARY_SHA256" "$WORK/wimboot" | sha256sum --check --status || {
+  echo "ERROR: wimboot SHA-256 mismatch; refusing to install the binary." >&2
+  exit 1
+}
+install -m 0644 "$WORK/wimboot" "$OUT/wimboot"
+
+SOURCE_DIR="$WORK/wimboot-source"
+if [[ ! -d "$SOURCE_DIR/.git" ]]; then
+  git clone --filter=blob:none https://github.com/ipxe/wimboot.git "$SOURCE_DIR"
+fi
+git -C "$SOURCE_DIR" fetch --depth 1 origin "$WIMBOOT_COMMIT"
+git -C "$SOURCE_DIR" checkout --detach "$WIMBOOT_COMMIT"
+ACTUAL_COMMIT="$(git -C "$SOURCE_DIR" rev-parse HEAD)"
+[[ "$ACTUAL_COMMIT" == "$WIMBOOT_COMMIT" ]] || {
+  echo "ERROR: wimboot source commit mismatch." >&2
+  exit 1
+}
+git -C "$SOURCE_DIR" archive --format=tar.gz \
+  --prefix="wimboot-2.9.0/" "$WIMBOOT_COMMIT" \
+  > "$OUT/wimboot-2.9.0-source.tar.gz"
+
+printf '%s\n' \
+  "wimboot release: $VERSION" \
+  "wimboot source commit: $WIMBOOT_COMMIT" \
+  "binary sha256: $BINARY_SHA256" \
+  "source archive: wimboot-2.9.0-source.tar.gz" \
+  > "$OUT/wimboot-BUILD-INFO.txt"
+
+echo "Verified wimboot $VERSION installed in $OUT"

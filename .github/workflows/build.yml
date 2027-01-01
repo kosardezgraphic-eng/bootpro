@@ -1,0 +1,145 @@
+name: Build BootPro
+
+on:
+  push:
+    branches: [main, "feature/**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bootpro-${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            artifact: BootPro-Windows-x64
+          - os: ubuntu-latest
+            artifact: BootPro-Linux-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install . pyinstaller
+      - name: Run application and safety tests
+        run: python -m unittest discover -s tests -v
+      - name: Package application
+        run: pyinstaller --noconfirm --clean --windowed --name BootPro src/bootpro/main.py
+      - name: Create Windows release archive
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Compress-Archive -Path dist/BootPro -DestinationPath BootPro-Windows-x64.zip
+      - name: Create Linux release archive
+        if: runner.os == 'Linux'
+        run: tar -C dist -czf BootPro-Linux-x64.tar.gz BootPro
+      - name: Upload application package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            BootPro-Windows-x64.zip
+            BootPro-Linux-x64.tar.gz
+          if-no-files-found: error
+
+  boot-uefi-ovmf:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install GRUB and FAT build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y grub-common grub-efi-amd64-bin dosfstools mtools
+      - name: Build standalone UEFI x64 application
+        run: bash scripts/build-uefi.sh
+      - name: Run source-level stage-one tests
+        run: python3 -m unittest discover -s tests -p 'test_uefi_stage1.py' -v
+      - name: Upload UEFI stage-one build artifact (not boot-tested)
+        uses: actions/upload-artifact@v4
+        with:
+          name: BootPro-UEFI-x64-Stage1
+          path: build/uefi/
+          if-no-files-found: error
+
+  boot-bios-seabios:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install GRUB BIOS build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y grub-common grub-pc-bin xorriso
+      - name: Build Legacy BIOS validation image
+        run: bash scripts/build-bios.sh
+      - name: Run source-level BIOS stage-two tests
+        run: python3 -m unittest discover -s tests -p 'test_bios_stage2.py' -v
+      - name: Upload BIOS stage-two build artifact (not boot-tested)
+        uses: actions/upload-artifact@v4
+        with:
+          name: BootPro-Legacy-BIOS-Stage2
+          path: build/bios/
+          if-no-files-found: error
+
+  ipxe-uefi-local-file:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install iPXE build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential git perl liblzma-dev
+      - name: Build pinned iPXE UEFI binary
+        run: bash scripts/build-ipxe-uefi.sh
+      - name: Fetch and verify pinned wimboot release
+        run: bash scripts/fetch-wimboot.sh
+      - name: Upload iPXE build and license/source materials
+        uses: actions/upload-artifact@v4
+        with:
+          name: BootPro-iPXE-UEFI-Build
+          path: build/ipxe/
+          if-no-files-found: error
+      - name: Upload verified wimboot binary and source archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: BootPro-wimboot-2.9.0
+          path: build/boot/Tools/
+          if-no-files-found: error
+
+  draft-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [package, boot-uefi-ovmf, boot-bios-seabios, ipxe-uefi-local-file]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+      - name: Create draft GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: BootPro ${{ github.ref_name }}
+          draft: true
+          prerelease: true
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            release-assets/BootPro-Windows-x64/*
+            release-assets/BootPro-Linux-x64/*
+            release-assets/BootPro-UEFI-x64-Stage1/**/*
+            release-assets/BootPro-Legacy-BIOS-Stage2/**/*
+            release-assets/BootPro-iPXE-UEFI-Build/**/*
+            release-assets/BootPro-wimboot-2.9.0/**/*
