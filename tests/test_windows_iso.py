@@ -36,7 +36,7 @@ def _directory(extent: int, parent: int, children) -> bytes:
 
 def _make_iso(path: Path) -> None:
     iso = pycdlib.PyCdlib()
-    iso.new(iso_level=3, joliet=3, udf="2.60")
+    iso.new(interchange_level=3, joliet=3, udf="2.60")
     for iso_dir, udf_dir in (
         ("/BOOT", "/boot"),
         ("/SOURCES", "/sources"),
