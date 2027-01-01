@@ -16,7 +16,7 @@ SECTOR = 2048
 
 def make_iso(path: Path) -> dict[str, bytes]:
     iso = pycdlib.PyCdlib()
-    iso.new(iso_level=3, joliet=3, udf="2.60")
+    iso.new(interchange_level=3, joliet=3, udf="2.60")
     for iso_dir, udf_dir in (
         ("/BOOT", "/boot"),
         ("/SOURCES", "/sources"),
