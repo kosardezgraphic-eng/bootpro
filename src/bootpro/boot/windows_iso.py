@@ -199,11 +199,11 @@ def inspect_windows_iso(
                 hasher.update(chunk)
             digest = hasher.hexdigest()
 
-    windows = has_bootmgr and has_wim
+    windows = has_bootmgr and has_bcd and has_sdi and has_wim
     notes: list[str] = []
     if not windows:
         notes.append(
-            "Windows Setup files were not fully recognized (BOOTMGR and SOURCES/BOOT.WIM are required)."
+            "Windows PE boot files were not fully recognized (BOOTMGR, BOOT/BCD, BOOT/BOOT.SDI, and SOURCES/BOOT.WIM are required)."
         )
     if windows and not (has_efi and efi_entry):
         notes.append("A complete x64 UEFI boot path was not detected.")
