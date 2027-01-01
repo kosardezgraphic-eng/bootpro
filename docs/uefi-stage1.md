@@ -20,7 +20,7 @@ sudo apt-get install -y grub-common grub-efi-amd64-bin dosfstools mtools qemu-sy
 Build:
 
 ```sh
-./scripts/build-uefi.sh
+bash scripts/build-uefi.sh
 ```
 
 The generated file is `build/uefi/EFI/BOOT/BOOTX64.EFI`. The output is a standalone GRUB EFI application; the GRUB configuration is embedded at build time.
@@ -28,7 +28,7 @@ The generated file is `build/uefi/EFI/BOOT/BOOTX64.EFI`. The output is a standal
 ## QEMU + OVMF test
 
 ```sh
-./scripts/test-uefi-qemu.sh
+bash scripts/test-uefi-qemu.sh
 ```
 
 The test creates a temporary FAT image, copies the EFI application to the removable-media fallback path, starts QEMU with OVMF, and checks for the stage-one marker on the serial console. The temporary image is deleted on exit. This test does not write to host disks or USB devices.
