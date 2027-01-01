@@ -78,7 +78,7 @@ def list_removable_disks() -> list[DiskInfo]:
             data = [data]
         return [
             DiskInfo(
-                device=f"\\\\.\\PhysicalDrive{item['Number']}",
+                device=f"\\.\\PhysicalDrive{item['Number']}",
                 name=item.get("FriendlyName") or "USB",
                 size_bytes=int(item.get("Size") or 0),
                 removable=True,
@@ -134,7 +134,7 @@ def list_removable_partitions() -> list[BootPartition]:
             "$v = Get-Volume -DriveLetter $p.DriveLetter -ErrorAction SilentlyContinue; "
             "if ($v) { [PSCustomObject]@{ DiskDevice=('PhysicalDrive' + $p.DiskNumber); "
             "DiskName=$d.FriendlyName; Device=($p.DriveLetter + ':'); "
-            "Mountpoint=($p.DriveLetter + ':\\\\'); Label=$v.FileSystemLabel; "
+            "Mountpoint=($p.DriveLetter + ':\\'); Label=$v.FileSystemLabel; "
             "Filesystem=$v.FileSystem; SizeBytes=$v.Size } } } } | ConvertTo-Json -Compress"
         )
         result = subprocess.run(
