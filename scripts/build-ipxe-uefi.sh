@@ -32,7 +32,7 @@ if ! grep -Eq '^[[:space:]]*#define[[:space:]]+DOWNLOAD_PROTO_FILE' "$IPXE_DIR/s
 fi
 
 make -C "$IPXE_DIR/src" bin-x86_64-efi/ipxe.efi \
-  EMBED="$ROOT/boot/uefi/ipxe-local-file-test.ipxe"
+  EMBED="$ROOT/boot/uefi/ipxe-bootstrap.ipxe"
 
 install -m 0644 "$IPXE_DIR/src/bin-x86_64-efi/ipxe.efi" "$OUT/BOOTX64.EFI"
 printf '%s\n' "iPXE source commit: $IPXE_COMMIT" > "$OUT/BUILD-INFO.txt"
