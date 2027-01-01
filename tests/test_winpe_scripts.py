@@ -14,6 +14,15 @@ class WinPEScriptSafetyTests(unittest.TestCase):
         self.assertIn("WinPE-StorageWMI", script)
         self.assertIn("BOOTPRO_STARTUP_V1", script)
 
+    def test_patcher_preserves_startnet_encoding_and_avoids_duplicate_wpeinit(self):
+        script = (ROOT / "scripts" / "patch-winpe.ps1").read_text(encoding="utf-8")
+        self.assertIn("[Text.Encoding]::Unicode", script)
+        self.assertIn("[Text.Encoding]::BigEndianUnicode", script)
+        self.assertIn("[Text.UTF8Encoding]::new($false)", script)
+        self.assertIn("[IO.FileMode]::Append", script)
+        self.assertIn("$content -notmatch '(?im)^\\s*wpeinit", script)
+        self.assertNotIn("[IO.File]::AppendAllText", script)
+
     def test_winpe_launcher_mounts_iso_read_only(self):
         script = (ROOT / "scripts" / "winpe-startup.ps1").read_text(encoding="utf-8")
         self.assertIn("FileSystemLabel -eq 'BOOTDATA'", script)
