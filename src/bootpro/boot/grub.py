@@ -41,6 +41,7 @@ def render_grub_menu(items: list[GrubMenuItem]) -> str:
         '    echo "BootPro was started in: $bootpro_firmware_mode"',
         '    echo "GPT Windows installation requires UEFI boot."',
         '    echo "MBR/Legacy Windows installation requires Legacy BIOS boot."',
+        '    echo "Windows 11 official installation requires UEFI + GPT."',
         "    sleep 8",
         "}",
         "",
