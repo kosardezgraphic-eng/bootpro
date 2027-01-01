@@ -28,8 +28,15 @@ image and ISO-selection workflow are common.
   volumes labelled BOOTDATA, lists ISO files, mounts the chosen ISO with
   -Access ReadOnly, checks for setup.exe and an install.wim/esd/swm source,
   launches Windows Setup, and dismounts the ISO afterward.
-- Neither script contains commands to partition, format, convert, or erase
-  disks.
+- The desktop staging workflow now requires the prepared customized WIM,
+  replaces the extracted stock boot.wim on FAT32 with that WIM, and copies
+  the selected ISO to BOOTDATA:\ISO. It checks hashes and refuses to replace
+  a different same-name ISO. FAT32 and BOOTDATA must be separate partitions
+  on the same removable USB disk.
+- The desktop workflow does not create the BOOTDATA partition. It must already
+  exist, be mounted, use NTFS, and have the exact volume label BOOTDATA.
+- Neither script nor the staging workflow contains commands to partition,
+  format, convert, or erase disks.
 
 ## Build the shared WinPE image
 
