@@ -28,10 +28,13 @@ foreach ($name in $required) {
 }
 $work=Join-Path ([IO.Path]::GetTempPath()) ("BootPro-WinPE-"+[guid]::NewGuid().ToString('N'))
 $mount=Join-Path $work 'mount'
+$mounted=$false
+$completed=$false
 New-Item -ItemType Directory -Path $work,$mount | Out-Null
 try {
  Copy-Item -LiteralPath $source -Destination $output
- Invoke-Dism @('/Mount-Image',"/ImageFile:$output","/Index:$ImageIndex","/MountDir:$mount")
+ Invoke-Dism @('/Mount-Image',"/ImageFile:$output","/Index:$ImageIndex","/MountDir:$mount')
+ $mounted=$true
  foreach ($name in $required) {
   $neutral=Join-Path $ocRoot "$name.cab"
   $localized=Join-Path (Join-Path $ocRoot $Language) "$($name)_$Language.cab"
@@ -49,13 +52,13 @@ try {
  $append=$nl+'REM BOOTPRO_STARTUP_V1'+$nl+'wpeinit'+$nl+'powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File X:\Windows\System32\BootPro\winpe-startup.ps1'+$nl
  [IO.File]::AppendAllText($startnet,$append,[Text.Encoding]::ASCII)
  Invoke-Dism @('/Unmount-Image',"/MountDir:$mount",'/Commit')
+ $mounted=$false
+ $completed=$true
  Write-Host "Created BootPro WinPE image: $output"
  Write-Host "Source image preserved: $source"
  Write-Warning 'Test with the exact source ISO and matching ADK before production use.'
-} catch {
- if (Test-Path -LiteralPath $output) { Remove-Item -LiteralPath $output -Force }
- throw
 } finally {
- if (Test-Path -LiteralPath $mount) { & dism.exe /Unmount-Image "/MountDir:$mount" /Discard 2>$null | Out-Null }
+ if ($mounted) { & dism.exe /Unmount-Image "/MountDir:$mount" /Discard 2>$null | Out-Null }
  Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+ if (-not $completed -and (Test-Path -LiteralPath $output)) { Remove-Item -LiteralPath $output -Force -ErrorAction SilentlyContinue }
 }
