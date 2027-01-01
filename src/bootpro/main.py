@@ -40,7 +40,7 @@ TEXT = {
             "چهار فایل بوت ویندوز از ISO انتخاب‌شده فقط در پارتیشن FAT32 انتخابی کپی می‌شوند. "
             "ISO اصلی تغییر نمی‌کند و هیچ پارتیشنی فرمت یا پاک نمی‌شود. ادامه می‌دهید؟"
         ),
-        "stage_done": "فایل‌های بوت آماده شدند:\n{}\nSHA-256 ISO: {}",
+        "stage_done": "فایل‌های WinPE کپی و منوهای محلی تولید شدند (هنوز بوت‌لودرهای نهایی روی فلش نصب نشده‌اند):\n{}\nمنوی UEFI: {}\nمنوی BIOS: {}\nSHA-256 ISO: {}",
         "stage_error": "آماده‌سازی انجام نشد: {}",
         "stage_none": "ابتدا یک ISO و پارتیشن FAT32 روی فلش USB انتخاب کنید.",
         "iso_label": "فایل ISO",
@@ -85,7 +85,7 @@ TEXT = {
             "to the selected FAT32 partition. The original ISO stays unchanged. "
             "No partition will be formatted or erased. Continue?"
         ),
-        "stage_done": "Boot files staged:\n{}\nISO SHA-256: {}",
+        "stage_done": "WinPE files copied and local menus generated (final bootloader binaries are not installed yet):\n{}\nUEFI menu: {}\nBIOS menu: {}\nISO SHA-256: {}",
         "stage_error": "Staging failed: {}",
         "stage_none": "Select an ISO and a FAT32 partition on a USB device first.",
         "iso_label": "ISO file",
@@ -346,7 +346,9 @@ class BootProWindow(QMainWindow):
         )
         QMessageBox.information(
             self, self.t("stage"),
-            self.t("stage_done").format(\n                files, result.ipxe_menu, result.bios_menu, result.iso_sha256\n            ),
+            self.t("stage_done").format(
+                files, result.ipxe_menu, result.bios_menu, result.iso_sha256
+            ),
         )
 
 
