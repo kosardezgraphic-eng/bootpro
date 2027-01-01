@@ -17,6 +17,7 @@ import pycdlib
 from .windows_iso import IsoInspectionError, resolve_windows_boot_files
 from .ipxe import WindowsPayload, render_ipxe_windows_menu
 from .windows_grub import BiosWindowsEntry, render_bios_windows_menu
+from ..core.disks import list_removable_partitions
 
 
 class WindowsBootStageError(ValueError):
@@ -181,6 +182,22 @@ def stage_windows_boot_payload(
         or not data_root.is_dir()
     ):
         raise WindowsBootStageError("A FAT32 boot partition and a mounted NTFS BOOTDATA partition are required")
+
+    # Re-enumerate removable media immediately before writing. This prevents a
+    # stale mountpoint or changed USB selection from redirecting the operation.
+    current = list_removable_partitions()
+    def still_present(selected) -> bool:
+        return any(
+            item.disk_device == selected.disk_device
+            and item.device == selected.device
+            and Path(item.mountpoint).resolve(strict=True) == Path(selected.mountpoint).resolve(strict=True)
+            and item.filesystem.casefold() == selected.filesystem.casefold()
+            and item.label.casefold() == selected.label.casefold()
+            and item.size_bytes == selected.size_bytes
+            for item in current
+        )
+    if not still_present(boot_partition) or not still_present(boot_data_partition):
+        raise WindowsBootStageError("USB partitions changed or were disconnected; refresh the USB list and retry")
     custom_wim = Path(custom_boot_wim).expanduser().resolve(strict=True)
     if not custom_wim.is_file() or custom_wim.suffix.casefold() != ".wim":
         raise WindowsBootStageError("Select the customized BootPro boot.wim file")
@@ -195,6 +212,8 @@ def stage_windows_boot_payload(
         raise WindowsBootStageError("BOOTDATA and FAT32 boot partitions must be separate volumes")
 
     source_stat_before = source.stat()
+    if source_stat_before.st_size > _free_bytes(data_root):
+        raise OSError("Not enough free space on the BOOTDATA NTFS partition")
     iso = pycdlib.PyCdlib()
     try:
         try:
