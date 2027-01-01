@@ -1,0 +1,74 @@
+# Windows ISO boot-payload staging
+
+## User-approved data layout
+
+The Windows ISO remains byte-for-byte unchanged on the large NTFS data
+partition. BootPro extracts only the small set of Windows PE boot inputs to
+the already-mounted FAT32 boot partition, under a content-addressed directory:
+
+```text
+FAT32:/
+  BootPro/
+    Images/
+      <first-16-hex-digits-of-ISO-SHA256>/
+        bootmgr
+        BCD
+        boot.sdi
+        boot.wim
+
+NTFS:/
+  ISO/
+    Windows-11.iso
+```
+
+The staging implementation reads ISO-9660 directory records directly and
+copies these files:
+
+- `/bootmgr` → `bootmgr`
+- `/boot/BCD` → `BCD`
+- `/boot/boot.sdi` → `boot.sdi`
+- `/sources/boot.wim` → `boot.wim`
+
+The four flat names are the input convention documented by iPXE wimboot.
+The content-addressed directory prevents two different ISO images from
+silently replacing each other's boot payload. Existing payload folders are
+never overwritten. Each extracted file is hashed while copying, written via
+a temporary file, and atomically renamed after the write completes.
+
+## Safety boundary
+
+`stage_windows_boot_payload()` accepts an ISO path and an already-mounted
+destination directory. It does not discover disks, mount volumes, format,
+partition, write an MBR/GPT, alter a bootloader, or touch any other device.
+The caller must identify the correct FAT32 boot partition. The original ISO
+is opened read-only and is not modified.
+
+This stage rejects missing required files, files exceeding FAT32's maximum
+single-file size, insufficient free space, and an existing destination
+folder. It does not currently parse UDF-only images, multi-extent ISO files,
+or prove that the extracted payload boots.
+
+## Boot chain still to implement and validate
+
+The next stage must build and bundle a locally bootable iPXE binary for both
+Legacy BIOS and x86_64 UEFI, plus a compatible wimboot binary. It must then
+load the four staged files from the local FAT32 filesystem into wimboot's
+virtual filesystem. Network boot is not used.
+
+The iPXE documentation describes the wimboot input names and its UEFI
+behaviour, including automatic extraction of `bootmgfw.efi` from the supplied
+WIM and automatic BCD `.exe` → `.efi` patching. BootPro must verify the
+exact iPXE local-file URI mechanism and the exact binary build options before
+adding a production GRUB menu entry.
+
+After WinPE starts, another implementation stage must locate the original ISO
+on NTFS, expose its installation files to Windows Setup, and launch Setup.
+The ISO being present on NTFS does not by itself guarantee that WinPE can
+access it. This requires an actual WinPE test with Windows 10 and Windows 11
+installation media.
+
+## References
+
+- https://ipxe.org/wimboot
+- https://ipxe.org/appnote/wimboot_architecture
+- https://github.com/ipxe/wimboot/tree/master/test
