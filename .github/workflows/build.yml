@@ -92,6 +92,25 @@ jobs:
           path: build/bios/
           if-no-files-found: error
 
+  ipxe-uefi-local-file:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install iPXE build and QEMU/OVMF dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential git perl liblzma-dev dosfstools mtools qemu-system-x86 ovmf
+      - name: Build pinned iPXE UEFI binary with local-file support
+        run: bash scripts/build-ipxe-uefi.sh
+      - name: Test local FAT32 file loading through OVMF
+        run: bash scripts/test-ipxe-uefi-local-file.sh
+      - name: Upload iPXE local-file test binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: BootPro-iPXE-UEFI-Local-File-Test
+          path: build/ipxe/
+          if-no-files-found: error
+
   draft-release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [package, boot-uefi-ovmf, boot-bios-seabios]
