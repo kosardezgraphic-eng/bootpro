@@ -1,6 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from bootpro.core.disks import BootPartition
 from bootpro.core.usb_updater import UsbUpdateError, update_usb_boot_components
@@ -43,7 +44,9 @@ class UsbUpdaterTests(unittest.TestCase):
             (usb / "BootPro" / "Tools" / "wimboot").write_bytes(b"old-wimboot")
             _artifact(package)
 
-            result = update_usb_boot_components(_partition(usb), package)
+            selected = _partition(usb)
+            with patch('bootpro.core.usb_updater.list_removable_partitions', return_value=[selected]):
+                result = update_usb_boot_components(selected, package)
 
             self.assertEqual(len(result.files), 3)
             self.assertEqual((usb / "ISO" / "Windows11.iso").read_bytes(), b"original-iso")
@@ -71,8 +74,10 @@ class UsbUpdaterTests(unittest.TestCase):
             package = root / "package"
             (package / "EFI" / "BOOT").mkdir(parents=True)
             (package / "EFI" / "BOOT" / "BOOTX64.EFI").write_bytes(b"efi")
-            with self.assertRaises(UsbUpdateError):
-                update_usb_boot_components(_partition(usb), package)
+            selected = _partition(usb)
+            with patch('bootpro.core.usb_updater.list_removable_partitions', return_value=[selected]):
+                with self.assertRaises(UsbUpdateError):
+                    update_usb_boot_components(selected, package)
             self.assertFalse((usb / "EFI").exists())
 
 
