@@ -1,0 +1,161 @@
+"""Safe management of an already-installed Ventoy data partition.
+
+BootPro does not install or update Ventoy. This module only discovers mounted
+USB partitions read-only and copies ISO files without overwriting existing files.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+import hashlib
+import json
+import platform
+import shutil
+import subprocess
+
+
+@dataclass(frozen=True)
+class VentoyPartition:
+    disk_device: str
+    mountpoint: Path
+    label: str
+    filesystem: str
+    size_bytes: int
+
+
+@dataclass(frozen=True)
+class IsoCopyResult:
+    destination: Path
+    size_bytes: int
+    sha256: str
+
+
+def _mountpoint(value) -> str | None:
+    if isinstance(value, list):
+        value = next((item for item in value if item), None)
+    return str(value) if value else None
+
+
+def list_ventoy_partitions() -> list[VentoyPartition]:
+    """Find mounted Ventoy data volumes. All discovery commands are read-only."""
+    system = platform.system()
+    partitions: list[VentoyPartition] = []
+
+    if system == "Linux":
+        if not shutil.which("lsblk"):
+            return []
+        result = subprocess.run(
+            ["lsblk", "-J", "-b", "-o",
+             "PATH,TYPE,RM,SIZE,MOUNTPOINT,LABEL,FSTYPE"],
+            check=True, capture_output=True, text=True, timeout=15,
+        )
+        payload = json.loads(result.stdout or "{}")
+        for disk in payload.get("blockdevices", []):
+            if disk.get("type") != "disk" or disk.get("rm") not in (1, "1", True):
+                continue
+            for part in disk.get("children") or []:
+                mount = _mountpoint(part.get("mountpoint"))
+                if part.get("type") != "part" or not mount:
+                    continue
+                label = str(part.get("label") or "")
+                mount_path = Path(mount)
+                has_marker = (mount_path / "ventoy").is_dir()
+                if label.casefold() == "ventoy" or has_marker:
+                    partitions.append(VentoyPartition(
+                        disk_device=str(disk.get("path") or ""),
+                        mountpoint=mount_path,
+                        label=label,
+                        filesystem=str(part.get("fstype") or ""),
+                        size_bytes=int(part.get("size") or 0),
+                    ))
+        return partitions
+
+    if system == "Windows":
+        script = (
+            "Get-Partition | Where-Object { $_.DriveLetter } | ForEach-Object { "
+            "$p = $_; $d = Get-Disk -Number $p.DiskNumber; "
+            "if ($d.BusType -eq 'USB') { "
+            "$v = Get-Volume -DriveLetter $p.DriveLetter -ErrorAction SilentlyContinue; "
+            "if ($v) { [PSCustomObject]@{ DiskDevice=('PhysicalDrive' + $p.DiskNumber); "
+            "Mountpoint=($p.DriveLetter + ':\\'); Label=$v.FileSystemLabel; "
+            "Filesystem=$v.FileSystem; SizeBytes=$v.Size } } } } | ConvertTo-Json -Compress"
+        )
+        result = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+            check=True, capture_output=True, text=True, timeout=20,
+        )
+        data = json.loads(result.stdout or "[]")
+        if isinstance(data, dict):
+            data = [data]
+        for item in data:
+            mount = _mountpoint(item.get("Mountpoint"))
+            if not mount:
+                continue
+            label = str(item.get("Label") or "")
+            mount_path = Path(mount)
+            has_marker = (mount_path / "ventoy").is_dir()
+            if label.casefold() == "ventoy" or has_marker:
+                partitions.append(VentoyPartition(
+                    disk_device=str(item.get("DiskDevice") or ""),
+                    mountpoint=mount_path,
+                    label=label,
+                    filesystem=str(item.get("Filesystem") or ""),
+                    size_bytes=int(item.get("SizeBytes") or 0),
+                ))
+        return partitions
+
+    return []
+
+
+def copy_iso_without_overwrite(source: str | Path, destination_root: str | Path) -> IsoCopyResult:
+    """Copy one ISO to an existing mounted volume without replacing any file."""
+    source_path = Path(source).expanduser().resolve(strict=True)
+    root = Path(destination_root).expanduser().resolve(strict=True)
+    if not source_path.is_file() or source_path.suffix.casefold() != ".iso":
+        raise ValueError("Source must be an existing ISO file")
+    if not root.is_dir():
+        raise ValueError("Destination must be an existing mounted directory")
+    if source_path.parent == root and source_path.name:
+        raise ValueError("Source ISO is already in the destination directory")
+
+    name = source_path.name
+    candidate = root / name
+    index = 1
+    while candidate.exists():
+        candidate = root / f"{source_path.stem} ({index}){source_path.suffix}"
+        index += 1
+
+    source_stat_before = source_path.stat()
+    digest = hashlib.sha256()
+    copied = 0
+    created = False
+    try:
+        # Exclusive creation prevents accidental replacement, even if a file
+        # appears after the name check above.
+        with source_path.open("rb") as src, candidate.open("xb") as dst:
+            created = True
+            for chunk in iter(lambda: src.read(1024 * 1024), b""):
+                dst.write(chunk)
+                digest.update(chunk)
+                copied += len(chunk)
+            dst.flush()
+            try:
+                import os
+                os.fsync(dst.fileno())
+            except OSError:
+                pass
+        source_stat_after = source_path.stat()
+        if (
+            source_stat_before.st_size != source_stat_after.st_size
+            or source_stat_before.st_mtime_ns != source_stat_after.st_mtime_ns
+            or copied != source_stat_before.st_size
+        ):
+            raise OSError("Source ISO changed while it was being copied")
+        return IsoCopyResult(candidate, copied, digest.hexdigest())
+    except Exception:
+        if created:
+            try:
+                candidate.unlink(missing_ok=True)
+            except OSError:
+                pass
+        raise
