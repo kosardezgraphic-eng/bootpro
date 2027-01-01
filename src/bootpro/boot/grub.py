@@ -6,7 +6,10 @@ from .typing import GrubMenuItem
 
 
 def _grub_quote(value: str) -> str:
-    return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    # Filenames are data, never GRUB syntax or variable expansion.
+    safe = "".join(" " if ord(char) < 32 or ord(char) == 127 else char for char in value)
+    safe = safe.replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$")
+    return '"' + safe + '"'
 
 
 def render_grub_menu(items: list[GrubMenuItem]) -> str:
