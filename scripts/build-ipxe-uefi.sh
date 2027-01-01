@@ -54,7 +54,8 @@ install -m 0644 "$IPXE_DIR/src/config/local/console.h" "$OUT/LOCAL-CONSOLE-CONFI
 git -C "$IPXE_DIR" archive --format=tar.gz --prefix="ipxe-2.0.0/" "$IPXE_COMMIT" > "$OUT/ipxe-2.0.0-source.tar.gz"
 printf '%s\n' \
   "iPXE source commit: $IPXE_COMMIT" \
-  "Build target: bin-x86_64-efi/snp.efi (UEFI firmware SNP/NII network interfaces only; no bundled PCI NIC drivers)\n  "Embedded script: boot/uefi/ipxe-bootstrap.ipxe" \
+  "Build target: bin-x86_64-efi/snp.efi (UEFI firmware SNP/NII network interfaces only; no bundled PCI NIC drivers)" \
+  "Embedded script: boot/uefi/ipxe-bootstrap.ipxe" \
   "Local console config: LOCAL-CONSOLE-CONFIG.h" \
   "The iPXE per-binary licence audit passed; see BUILD-LICENCE.txt." \
   > "$OUT/BUILD-INFO.txt"
