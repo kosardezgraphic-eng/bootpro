@@ -10,6 +10,7 @@ class GrubMenuSafetyTests(unittest.TestCase):
         self.assertIn('if [ "$grub_platform" = "efi" ]; then', config)
         self.assertIn("set bootpro_firmware_mode=UEFI", config)
         self.assertIn("set bootpro_firmware_mode=Legacy_BIOS", config)
+        self.assertIn("Windows 11 official installation requires UEFI + GPT.", config)
 
     def test_grub_menu_does_not_attempt_disk_modification(self):
         config = render_grub_menu([]).casefold()
