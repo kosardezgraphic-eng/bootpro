@@ -10,10 +10,10 @@ class IpxeWindowsMenuTests(unittest.TestCase):
         ])
         self.assertIn("item win1 Windows 11", script)
         self.assertIn(
-            "imgfetch --name BCD file:///BootPro/Images/0123456789abcdef/BCD BCD",
+            "imgfetch --name BCD file:/BootPro/Images/0123456789abcdef/BCD BCD",
             script,
         )
-        self.assertIn("kernel file:///BootPro/Tools/wimboot", script)
+        self.assertIn("kernel file:/BootPro/Tools/wimboot", script)
         self.assertIn("boot || goto failed", script)
         self.assertNotIn("http://", script.casefold())
         self.assertNotIn("https://", script.casefold())
