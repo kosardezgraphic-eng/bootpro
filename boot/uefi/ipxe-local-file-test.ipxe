@@ -1,0 +1,11 @@
+#!ipxe
+echo BOOTPRO_IPXE_LOCAL_TEST_START
+imgfetch --name probe file:///probe.txt probe || goto failed
+imgstat
+echo BOOTPRO_IPXE_LOCAL_FILE_OK
+sleep 1
+exit
+
+:failed
+echo BOOTPRO_IPXE_LOCAL_FILE_FAILED
+shell
