@@ -8,7 +8,7 @@ SECTOR = 2048
 
 
 def _record(name: bytes, extent: int, size: int, is_dir: bool) -> bytes:
-    pad = b"\\x00" if len(name) % 2 == 0 else b""
+    pad = b"\x00" if len(name) % 2 == 0 else b""
     length = 33 + len(name) + len(pad)
     data = bytearray(length)
     data[0] = length
@@ -24,11 +24,11 @@ def _record(name: bytes, extent: int, size: int, is_dir: bool) -> bytes:
 
 def _directory(extent: int, parent: int, children) -> bytes:
     raw = bytearray()
-    raw += _record(b"\\x00", extent, SECTOR, True)
-    raw += _record(b"\\x01", parent, SECTOR, True)
+    raw += _record(b"\x00", extent, SECTOR, True)
+    raw += _record(b"\x01", parent, SECTOR, True)
     for name, child_extent, child_size, is_dir in children:
         raw += _record(name.encode("ascii"), child_extent, child_size, is_dir)
-    return bytes(raw).ljust(SECTOR, b"\\x00")
+    return bytes(raw).ljust(SECTOR, b"\x00")
 
 
 def _make_iso(path: Path) -> None:
@@ -37,7 +37,7 @@ def _make_iso(path: Path) -> None:
     pvd[0] = 1
     pvd[1:6] = b"CD001"
     pvd[6] = 1
-    pvd[156:190] = _record(b"\\x00", 20, SECTOR, True)
+    pvd[156:190] = _record(b"\x00", 20, SECTOR, True)
     br = sectors[17]
     br[0] = 0
     br[1:6] = b"CD001"
@@ -50,7 +50,7 @@ def _make_iso(path: Path) -> None:
     catalog = sectors[19]
     validation = bytearray(32)
     validation[0] = 1
-    validation[30:32] = b"\\x55\\xaa"
+    validation[30:32] = b"\x55\\xaa"
     total = sum(
         int.from_bytes(validation[i:i + 2], "little")
         for i in range(0, 32, 2)
