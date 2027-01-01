@@ -48,11 +48,49 @@ try {
  Copy-Item -LiteralPath $startup -Destination (Join-Path $bootProDir 'winpe-startup.ps1')
  $startnet=Join-Path $mount 'Windows\System32\startnet.cmd'
  if (-not (Test-Path -LiteralPath $startnet)) { throw 'Selected WinPE image has no startnet.cmd.' }
+ # Read text for idempotency checks, but append bytes using the file's detected
+ # encoding so an existing UTF-16 startnet.cmd is not corrupted by ASCII append.
  $content=[IO.File]::ReadAllText($startnet)
  if ($content -match 'BOOTPRO_STARTUP_V1') { throw 'BootPro startup marker already exists.' }
+
+ $encoding=[Text.Encoding]::ASCII
+ $prefix=[IO.File]::ReadAllBytes($startnet)
+ if ($prefix.Length -ge 2 -and $prefix[0] -eq 0xFF -and $prefix[1] -eq 0xFE) {
+  $encoding=[Text.Encoding]::Unicode
+ } elseif ($prefix.Length -ge 2 -and $prefix[0] -eq 0xFE -and $prefix[1] -eq 0xFF) {
+  $encoding=[Text.Encoding]::BigEndianUnicode
+ } elseif ($prefix.Length -ge 3 -and $prefix[0] -eq 0xEF -and $prefix[1] -eq 0xBB -and $prefix[2] -eq 0xBF) {
+  $encoding=[Text.UTF8Encoding]::new($false)
+ }
+
  $nl=[Environment]::NewLine
- $append=$nl+'REM BOOTPRO_STARTUP_V1'+$nl+'wpeinit'+$nl+'powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File X:\Windows\System32\BootPro\winpe-startup.ps1'+$nl
- [IO.File]::AppendAllText($startnet,$append,[Text.Encoding]::ASCII)
+ $commands=@('REM BOOTPRO_STARTUP_V1')
+ if ($content -notmatch '(?im)^\s*wpeinit(?:\.exe)?\s*
+ Invoke-Dism @('/Unmount-Image',"/MountDir:$mount",'/Commit')
+ $mounted=$false
+ $completed=$true
+ Write-Host "Created BootPro WinPE image: $output"
+ Write-Host "Source image preserved: $source"
+ Write-Warning 'Test with the exact source ISO and matching ADK before production use.'
+} finally {
+ if ($mounted) { & dism.exe /Unmount-Image "/MountDir:$mount" /Discard 2>$null | Out-Null }
+ Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+ if (-not $completed -and (Test-Path -LiteralPath $output)) { Remove-Item -LiteralPath $output -Force -ErrorAction SilentlyContinue }
+}
+) { $commands+='wpeinit' }
+ $commands+='powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File X:\Windows\System32\BootPro\winpe-startup.ps1'
+ $append=($commands -join $nl)+$nl
+ if ($content.Length -gt 0 -and -not $content.EndsWith("`n") -and -not $content.EndsWith("`r")) {
+  $append=$nl+$append
+ }
+ $stream=[IO.File]::Open($startnet,[IO.FileMode]::Append,[IO.FileAccess]::Write,[IO.FileShare]::None)
+ try {
+  $appendBytes=$encoding.GetBytes($append)
+  $stream.Write($appendBytes,0,$appendBytes.Length)
+  $stream.Flush($true)
+ } finally {
+  $stream.Dispose()
+ }
  Invoke-Dism @('/Unmount-Image',"/MountDir:$mount",'/Commit')
  $mounted=$false
  $completed=$true
