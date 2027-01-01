@@ -64,10 +64,14 @@ adds matching ADK WinPE optional components to the copy, looks for ISO files
 under `BOOTDATA:\\ISO`, mounts a selected ISO read-only, and starts its
 `setup.exe`.
 
-This path is not yet validated against real Windows 10/11 installation media.
-It requires the matching Windows ADK/WinPE add-on and language packages.
-Do not treat the prototype as a supported installation path until the
-end-to-end Windows Setup flow is tested. See
+The same customized x64 WinPE image is intended for both UEFI and Legacy BIOS
+wimboot paths; only the firmware-specific boot handoff differs. The PowerShell
+Storage prototype uses matching Windows ADK/WinPE optional components and
+mounts the selected ISO read-only. It requires the matching ADK/WinPE add-on
+and language packages and is not yet validated against real Windows 10/11
+installation media. Do not treat it as a supported installation path until
+the end-to-end Windows Setup flow is tested. See
+[Shared WinPE design and validation](docs/shared-winpe-design.md) and
 [Windows boot backend status](docs/windows-boot-backend.md).
 
 ## GPT, MBR, and firmware behavior
