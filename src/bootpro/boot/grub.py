@@ -53,14 +53,23 @@ def render_grub_menu(items: list[GrubMenuItem]) -> str:
     ]
     for item in items:
         iso_path = "/" + str(PurePosixPath(item.relative_path))
-        lines.extend([
-            f"menuentry {_grub_quote(item.title)} {{",
-            f"    set isofile={_grub_quote(iso_path)}",
-            "    loopback loop $isofile",
-            "    echo 'ISO selected. Add a distro-specific kernel/initrd profile for booting.'",
-            "}",
-            "",
-        ])
+        identity = f"{item.title} {item.relative_path}".casefold()
+        is_windows = any(token in identity for token in ("windows", "win10", "win11", "winpe"))
+        lines.append(f"menuentry {_grub_quote(item.title)} {{")
+        if is_windows:
+            lines.extend([
+                '    echo "Windows ISO selected."',
+                '    echo "The Windows Setup boot backend is not installed in this build."',
+                '    echo "No ISO, USB, or target disk has been modified."',
+                "    sleep 10",
+            ])
+        else:
+            lines.extend([
+                f"    set isofile={_grub_quote(iso_path)}",
+                "    loopback loop $isofile",
+                "    echo 'ISO preview only. A compatible OS-specific boot profile is required.'",
+            ])
+        lines.extend(["}", ""])
     return "\n".join(lines)
 
 
