@@ -63,3 +63,24 @@ jobs:
           name: BootPro-UEFI-x64-Stage1
           path: build/uefi/
           if-no-files-found: error
+
+  boot-bios-seabios:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install GRUB BIOS and QEMU tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y grub-common grub-pc-bin xorriso qemu-system-x86
+      - name: Build Legacy BIOS validation image
+        run: bash scripts/build-bios.sh
+      - name: Run source-level BIOS stage-two tests
+        run: python3 -m unittest discover -s tests -p 'test_bios_stage2.py' -v
+      - name: Boot BIOS image in QEMU + SeaBIOS
+        run: bash scripts/test-bios-qemu.sh
+      - name: Upload BIOS stage-two artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BootPro-Legacy-BIOS-Stage2
+          path: build/bios/
+          if-no-files-found: error
