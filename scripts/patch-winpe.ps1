@@ -1,0 +1,61 @@
+[CmdletBinding()]
+param(
+ [Parameter(Mandatory=$true)][string]$SourceBootWim,
+ [Parameter(Mandatory=$true)][string]$OutputBootWim,
+ [Parameter(Mandatory=$true)][string]$WinPEOcRoot,
+ [string]$Language='en-us',
+ [ValidateRange(1,20)][int]$ImageIndex=2,
+ [string]$StartupScript=(Join-Path $PSScriptRoot 'winpe-startup.ps1')
+)
+$ErrorActionPreference='Stop'
+Set-StrictMode -Version Latest
+function Invoke-Dism([string[]]$Arguments) {
+ & dism.exe @Arguments
+ if ($LASTEXITCODE -ne 0) { throw "DISM failed with exit code $LASTEXITCODE" }
+}
+$source=(Resolve-Path -LiteralPath $SourceBootWim).Path
+$ocRoot=(Resolve-Path -LiteralPath $WinPEOcRoot).Path
+$startup=(Resolve-Path -LiteralPath $StartupScript).Path
+$output=[IO.Path]::GetFullPath($OutputBootWim)
+if ($source -eq $output) { throw 'OutputBootWim must be separate; source boot.wim is never modified.' }
+if (Test-Path -LiteralPath $output) { throw "Output exists; refusing to overwrite: $output" }
+$required=@('WinPE-WMI','WinPE-NetFX','WinPE-Scripting','WinPE-PowerShell','WinPE-StorageWMI')
+foreach ($name in $required) {
+ $neutral=Join-Path $ocRoot "$name.cab"
+ $localized=Join-Path (Join-Path $ocRoot $Language) "$($name)_$Language.cab"
+ if (-not (Test-Path -LiteralPath $neutral -PathType Leaf)) { throw "Missing matching ADK package: $neutral" }
+ if (-not (Test-Path -LiteralPath $localized -PathType Leaf)) { throw "Missing language package: $localized" }
+}
+$work=Join-Path ([IO.Path]::GetTempPath()) ("BootPro-WinPE-"+[guid]::NewGuid().ToString('N'))
+$mount=Join-Path $work 'mount'
+New-Item -ItemType Directory -Path $work,$mount | Out-Null
+try {
+ Copy-Item -LiteralPath $source -Destination $output
+ Invoke-Dism @('/Mount-Image',"/ImageFile:$output","/Index:$ImageIndex","/MountDir:$mount")
+ foreach ($name in $required) {
+  $neutral=Join-Path $ocRoot "$name.cab"
+  $localized=Join-Path (Join-Path $ocRoot $Language) "$($name)_$Language.cab"
+  Invoke-Dism @("/Image:$mount",'/Add-Package',"/PackagePath:$neutral")
+  Invoke-Dism @("/Image:$mount",'/Add-Package',"/PackagePath:$localized")
+ }
+ $bootProDir=Join-Path $mount 'Windows\System32\BootPro'
+ New-Item -ItemType Directory -Path $bootProDir -Force | Out-Null
+ Copy-Item -LiteralPath $startup -Destination (Join-Path $bootProDir 'winpe-startup.ps1')
+ $startnet=Join-Path $mount 'Windows\System32\startnet.cmd'
+ if (-not (Test-Path -LiteralPath $startnet)) { throw 'Selected WinPE image has no startnet.cmd.' }
+ $content=[IO.File]::ReadAllText($startnet)
+ if ($content -match 'BOOTPRO_STARTUP_V1') { throw 'BootPro startup marker already exists.' }
+ $nl=[Environment]::NewLine
+ $append=$nl+'REM BOOTPRO_STARTUP_V1'+$nl+'wpeinit'+$nl+'powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File X:\Windows\System32\BootPro\winpe-startup.ps1'+$nl
+ [IO.File]::AppendAllText($startnet,$append,[Text.Encoding]::ASCII)
+ Invoke-Dism @('/Unmount-Image',"/MountDir:$mount",'/Commit')
+ Write-Host "Created BootPro WinPE image: $output"
+ Write-Host "Source image preserved: $source"
+ Write-Warning 'Test with the exact source ISO and matching ADK before production use.'
+} catch {
+ if (Test-Path -LiteralPath $output) { Remove-Item -LiteralPath $output -Force }
+ throw
+} finally {
+ if (Test-Path -LiteralPath $mount) { & dism.exe /Unmount-Image "/MountDir:$mount" /Discard 2>$null | Out-Null }
+ Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+}
