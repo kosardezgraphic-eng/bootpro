@@ -48,7 +48,7 @@ protocol. The bootstrap script chains to the local FAT32 menu, and the menu
 uses `file:/` URIs to load the staged payload and wimboot. It emits no
 network boot commands.
 
-A dedicated QEMU + OVMF integration test is being added to prove that the
+The QEMU + OVMF smoke test to prove that the
 iPXE EFI binary can chain a local script and read a file from the FAT32 boot
 volume. Passing this test proves local-file access only; it does not prove
 that a Windows image boots.
