@@ -58,7 +58,6 @@ GRUB's UDF module and the desktop PyCdlib parser are separate implementations.
 ## Validation boundary
 
 The build pipeline verifies that GRUB, iPXE, and wimboot can be built and
-assembled into the intended USB directory layout. This is not proof of
-Windows Setup boot. The end-to-end gate remains OVMF + official Windows 10/11
+assembled into the intended USB directory layout. This is not proof of Windows Setup boot. The end-to-end gate remains OVMF + official Windows 10/11
 ISO and SeaBIOS + official Windows 10/11 ISO tests. No physical USB or internal
 disk is accessed by CI.
