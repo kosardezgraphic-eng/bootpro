@@ -46,12 +46,12 @@ def list_ventoy_partitions() -> list[VentoyPartition]:
             return []
         result = subprocess.run(
             ["lsblk", "-J", "-b", "-o",
-             "PATH,TYPE,RM,SIZE,MOUNTPOINT,LABEL,FSTYPE"],
+             "PATH,TYPE,RM,TRAN,SIZE,MOUNTPOINT,LABEL,FSTYPE"],
             check=True, capture_output=True, text=True, timeout=15,
         )
         payload = json.loads(result.stdout or "{}")
         for disk in payload.get("blockdevices", []):
-            if disk.get("type") != "disk" or disk.get("rm") not in (1, "1", True):
+            if disk.get("type") != "disk" or not (disk.get("rm") in (1, "1", True) or str(disk.get("tran") or "").casefold() == "usb"):
                 continue
             for part in disk.get("children") or []:
                 mount = _mountpoint(part.get("mountpoint"))
