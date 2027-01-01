@@ -45,7 +45,7 @@ The intended path is GRUB2 → local iPXE EFI → generated
 commit `12798ec29aa8a64d8675c4378b99f5fe28447afb` (iPXE v2.0.0). Its EFI
 configuration includes the upstream `DOWNLOAD_PROTO_FILE` local filesystem
 protocol. The bootstrap script chains to the local FAT32 menu, and the menu
-uses `file://` URIs to load the staged payload and wimboot. It emits no
+uses `file:/` URIs to load the staged payload and wimboot. It emits no
 network boot commands.
 
 A dedicated QEMU + OVMF integration test is being added to prove that the
