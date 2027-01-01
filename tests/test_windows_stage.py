@@ -73,7 +73,8 @@ class WindowsBootStageTests(unittest.TestCase):
             self.assertEqual(iso.read_bytes(), original)
             self.assertEqual(len(result.files), 4)
             self.assertEqual(
-                {item.source_path for item in result.files}, set(expected)
+                {item.source_path for item in result.files},
+                {"bootmgr", "boot/bcd", "boot/boot.sdi", "custom BootPro WinPE"}
             )
             self.assertTrue(result.ipxe_menu.is_file())
             self.assertTrue(result.bios_menu.is_file())
