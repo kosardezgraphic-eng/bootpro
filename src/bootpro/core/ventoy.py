@@ -153,6 +153,16 @@ def copy_iso_without_overwrite(source: str | Path, destination_root: str | Path)
             except OSError:
                 pass
 
+        copy_digest = digest.hexdigest()
+        verify_digest = hashlib.sha256()
+        verified_bytes = 0
+        with partial.open("rb") as check:
+            for chunk in iter(lambda: check.read(1024 * 1024), b""):
+                verify_digest.update(chunk)
+                verified_bytes += len(chunk)
+        if verified_bytes != copied or verify_digest.hexdigest() != copy_digest:
+            raise OSError("Copied ISO failed SHA-256 read-back verification")
+
         source_stat_after = source_path.stat()
         if (
             source_stat_before.st_size != source_stat_after.st_size
@@ -166,7 +176,7 @@ def copy_iso_without_overwrite(source: str | Path, destination_root: str | Path)
             candidate = next_available_name()
         partial.rename(candidate)
         created_partial = False
-        return IsoCopyResult(candidate, copied, digest.hexdigest())
+        return IsoCopyResult(candidate, copied, copy_digest)
     except Exception:
         if created_partial:
             try:
