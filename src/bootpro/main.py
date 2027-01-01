@@ -69,9 +69,10 @@ TEXT = {
         "count": "تعداد فایل‌های ISO: {}",
         "empty": "پوشه ISO را انتخاب کنید تا فایل‌ها فهرست شوند.",
         "safe": (
-            "BootPro مستقل از Ventoy است. شناسایی دیسک‌ها فقط‌خواندنی است. "
-            "در این مرحله فقط فایل‌های بوت به پارتیشن FAT32 انتخابی کپی می‌شوند؛ "
-            "هیچ دیسکی پاک، فرمت یا پارتیشن‌بندی نمی‌شود."
+            "BootPro مستقل از Ventoy است. دیسک‌ها فقط‌خواندنی شناسایی می‌شوند. "
+            "در آماده‌سازی، فایل‌های بوت و WinPE سفارشی به FAT32 و ISO به پارتیشن "
+            "NTFS با برچسب BOOTDATA روی همان USB کپی می‌شود. هیچ پارتیشنی پاک، "
+            "فرمت یا پارتیشن‌بندی نمی‌شود."
         ),
         "no_disks": "فلش USB شناسایی نشد.",
         "fat32_only": "فقط پارتیشن FAT32 روی دیسک USB قابل انتخاب است.",
@@ -124,8 +125,9 @@ TEXT = {
         "empty": "Choose an ISO folder to list files.",
         "safe": (
             "BootPro is independent of Ventoy. Disk discovery is read-only. "
-            "At this stage only Windows boot files are copied to the selected FAT32 "
-            "partition; no disk is erased, formatted, or partitioned."
+            "Staging copies boot files and customized WinPE to FAT32 and the ISO "
+            "to the NTFS BOOTDATA partition on the same USB. No partition is "
+            "erased, formatted, or repartitioned."
         ),
         "no_disks": "No USB devices detected.",
         "fat32_only": "Only FAT32 partitions on USB disks can be selected.",
