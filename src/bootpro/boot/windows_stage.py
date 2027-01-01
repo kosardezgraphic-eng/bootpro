@@ -129,7 +129,7 @@ def _free_bytes(path: Path) -> int:
 
 def stage_windows_boot_payload(
     iso_path: str | Path,
-    boot_partition_root: str | Path,
+    boot_partition,
     *,
     custom_boot_wim: str | Path,
     boot_data_partition,
@@ -142,7 +142,7 @@ def stage_windows_boot_payload(
     replaced; only BootPro-marked generated menu files may be refreshed.
     """
     source = Path(iso_path).expanduser().resolve(strict=True)
-    root = Path(boot_partition_root).expanduser().resolve(strict=True)
+    root = Path(boot_partition.mountpoint).expanduser().resolve(strict=True)
     if not source.is_file() or source.suffix.casefold() != ".iso":
         raise WindowsBootStageError("Source must be an existing ISO file")
     if not root.is_dir():
@@ -169,18 +169,18 @@ def stage_windows_boot_payload(
     # WinPE reads the ISO from the dedicated NTFS BOOTDATA volume.
     data_root = Path(boot_data_partition.mountpoint).expanduser().resolve(strict=True)
     if (
-        boot_data_partition.disk_device != getattr(boot_data_partition, "disk_device", None)
-        or boot_data_partition.disk_device == ""
-        or boot_data_partition.disk_device is None
-        or boot_data_partition.disk_device != getattr(boot_data_partition, "disk_device", "")
+        boot_data_partition.disk_device != boot_partition.disk_device
+        or not boot_partition.disk_device
+        or boot_data_partition.device == boot_partition.device
     ):
-        raise WindowsBootStageError("BOOTDATA USB identity is incomplete")
+        raise WindowsBootStageError("BOOTDATA must be a separate partition on the same USB disk")
     if (
-        boot_data_partition.filesystem.casefold() != "ntfs"
+        boot_partition.filesystem.casefold() not in {"vfat", "fat", "fat32"}
+        or boot_data_partition.filesystem.casefold() != "ntfs"
         or boot_data_partition.label.casefold() != "bootdata"
         or not data_root.is_dir()
     ):
-        raise WindowsBootStageError("A mounted NTFS USB partition labelled BOOTDATA is required")
+        raise WindowsBootStageError("A FAT32 boot partition and a mounted NTFS BOOTDATA partition are required")
     custom_wim = Path(custom_boot_wim).expanduser().resolve(strict=True)
     if not custom_wim.is_file() or custom_wim.suffix.casefold() != ".wim":
         raise WindowsBootStageError("Select the customized BootPro boot.wim file")
@@ -193,11 +193,6 @@ def stage_windows_boot_payload(
 
     if data_root == root or data_root.is_relative_to(root) or root.is_relative_to(data_root):
         raise WindowsBootStageError("BOOTDATA and FAT32 boot partitions must be separate volumes")
-    if boot_data_partition.disk_device != getattr(boot_partition_root, "disk_device", boot_data_partition.disk_device):
-        # The GUI validates both partitions against the same removable USB disk.
-        # The staging API receives the mounted FAT32 path, so disk identity is
-        # enforced by the caller and recorded here only as an explicit contract.
-        pass
 
     source_stat_before = source.stat()
     iso = pycdlib.PyCdlib()
