@@ -24,7 +24,7 @@ grub-mkstandalone \
   --directory="$GRUB_MODULE_DIR" \
   --format=x86_64-efi \
   --output="$EFI_DIR/BOOTX64.EFI" \
-  --modules="normal configfile echo test sleep halt reboot serial terminal part_msdos fat ntfs search search_fs_file chain efifwsetup" \
+  --modules="normal configfile echo test sleep halt reboot serial terminal part_msdos fat ntfs udf iso9660 loopback search search_fs_file chain efifwsetup" \
   "boot/grub/grub.cfg=$ROOT/boot/uefi/grub.cfg"
 
 grub-file --is-x86_64-efi "$EFI_DIR/BOOTX64.EFI"

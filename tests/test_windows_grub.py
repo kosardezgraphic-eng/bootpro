@@ -24,9 +24,10 @@ class BiosWindowsMenuTests(unittest.TestCase):
             BiosWindowsEntry("Windows 10", "a" * 64),
             BiosWindowsEntry("Windows 11", "b" * 64),
         ])
-        self.assertIn('menuentry "Windows 10"', config)
-        self.assertIn('menuentry "Windows 11"', config)
+        self.assertIn('menuentry "Install Windows 10 (MBR / Legacy BIOS)"', config)
+        self.assertIn('menuentry "Install Windows 11 (MBR / Legacy BIOS)"', config)
         self.assertIn("insmod linux16", config)
+        self.assertIn("Restart to choose GPT / UEFI", config)
 
     def test_rejects_invalid_digest(self):
         with self.assertRaises(ValueError):

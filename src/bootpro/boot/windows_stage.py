@@ -1,8 +1,8 @@
 """Safe extraction of the minimal Windows PE boot payload from an ISO.
 
-The source ISO is opened read-only and is never modified. The destination must
-be an already-mounted FAT32 boot partition selected by the caller. This module
-does not format, partition, mount, or otherwise identify a physical disk.
+The source ISO is opened read-only using PyCdlib (ISO-9660/Joliet/UDF). The
+destination must be an already-mounted FAT32 boot partition selected by the
+caller. This module never discovers, partitions, formats, or mounts a disk.
 """
 from __future__ import annotations
 
@@ -12,13 +12,12 @@ import hashlib
 import json
 import os
 
-from .windows_iso import (
-    SECTOR_SIZE,
-    IsoInspectionError,
-    _directory_entries,
-)
+import pycdlib
+
+from .windows_iso import IsoInspectionError, resolve_windows_boot_files
 from .ipxe import WindowsPayload, render_ipxe_windows_menu
 from .windows_grub import BiosWindowsEntry, render_bios_windows_menu
+from ..core.disks import list_removable_partitions
 
 
 class WindowsBootStageError(ValueError):
@@ -50,33 +49,6 @@ _REQUIRED_FILES = (
 )
 _MAX_FAT32_FILE_SIZE = 0xFFFFFFFF
 _GENERATED_MARKER = "BOOTPRO_GENERATED_V1"
-
-
-def _find_iso_file(handle, root_extent: int, root_size: int, iso_path: str):
-    extent, size = root_extent, root_size
-    parts = [part.casefold() for part in iso_path.strip("/").split("/") if part]
-    if not parts:
-        raise WindowsBootStageError("Empty ISO path")
-    for index, part in enumerate(parts):
-        found = None
-        for name, child_extent, child_size, is_dir in _directory_entries(
-            handle, extent, size
-        ):
-            if name == part:
-                found = (child_extent, child_size, is_dir)
-                break
-        if found is None:
-            raise WindowsBootStageError(f"Required Windows boot file is missing: {iso_path}")
-        extent, size, is_dir = found
-        if index < len(parts) - 1 and not is_dir:
-            raise WindowsBootStageError(f"Invalid ISO directory in path: {iso_path}")
-    if is_dir:
-        raise WindowsBootStageError(f"Expected a file, found a directory: {iso_path}")
-    if size > _MAX_FAT32_FILE_SIZE:
-        raise WindowsBootStageError(
-            f"{iso_path} exceeds the FAT32 4 GiB minus 1 byte file-size limit"
-        )
-    return extent, size
 
 
 def _hash_file(path: Path) -> str:
@@ -157,7 +129,11 @@ def _free_bytes(path: Path) -> int:
 
 
 def stage_windows_boot_payload(
-    iso_path: str | Path, boot_partition_root: str | Path
+    iso_path: str | Path,
+    boot_partition,
+    *,
+    custom_boot_wim: str | Path,
+    boot_data_partition,
 ) -> WindowsBootStageResult:
     """Extract four wimboot inputs and refresh BootPro's local boot menus.
 
@@ -167,7 +143,7 @@ def stage_windows_boot_payload(
     replaced; only BootPro-marked generated menu files may be refreshed.
     """
     source = Path(iso_path).expanduser().resolve(strict=True)
-    root = Path(boot_partition_root).expanduser().resolve(strict=True)
+    root = Path(boot_partition.mountpoint).expanduser().resolve(strict=True)
     if not source.is_file() or source.suffix.casefold() != ".iso":
         raise WindowsBootStageError("Source must be an existing ISO file")
     if not root.is_dir():
@@ -190,50 +166,111 @@ def stage_windows_boot_payload(
             "A payload folder for this ISO already exists; refusing to overwrite it"
         )
 
+    # The customized WinPE and the original ISO must be on the same USB disk:
+    # WinPE reads the ISO from the dedicated NTFS BOOTDATA volume.
+    data_root = Path(boot_data_partition.mountpoint).expanduser().resolve(strict=True)
+    if (
+        boot_data_partition.disk_device != boot_partition.disk_device
+        or not boot_partition.disk_device
+        or boot_data_partition.device == boot_partition.device
+    ):
+        raise WindowsBootStageError("BOOTDATA must be a separate partition on the same USB disk")
+    if (
+        boot_partition.filesystem.casefold() not in {"vfat", "fat", "fat32"}
+        or boot_data_partition.filesystem.casefold() != "ntfs"
+        or boot_data_partition.label.casefold() != "bootdata"
+        or not data_root.is_dir()
+    ):
+        raise WindowsBootStageError("A FAT32 boot partition and a mounted NTFS BOOTDATA partition are required")
+
+    # Re-enumerate removable media immediately before writing. This prevents a
+    # stale mountpoint or changed USB selection from redirecting the operation.
+    current = list_removable_partitions()
+    def still_present(selected) -> bool:
+        return any(
+            item.disk_device == selected.disk_device
+            and item.device == selected.device
+            and Path(item.mountpoint).resolve(strict=True) == Path(selected.mountpoint).resolve(strict=True)
+            and item.filesystem.casefold() == selected.filesystem.casefold()
+            and item.label.casefold() == selected.label.casefold()
+            and item.size_bytes == selected.size_bytes
+            for item in current
+        )
+    if not still_present(boot_partition) or not still_present(boot_data_partition):
+        raise WindowsBootStageError("USB partitions changed or were disconnected; refresh the USB list and retry")
+    custom_wim = Path(custom_boot_wim).expanduser().resolve(strict=True)
+    if not custom_wim.is_file() or custom_wim.suffix.casefold() != ".wim":
+        raise WindowsBootStageError("Select the customized BootPro boot.wim file")
+    custom_wim_size = custom_wim.stat().st_size
+    if custom_wim_size <= 8 or custom_wim_size > _MAX_FAT32_FILE_SIZE:
+        raise WindowsBootStageError("Customized boot.wim has an invalid FAT32 file size")
+    with custom_wim.open("rb") as wim_stream:
+        if wim_stream.read(8) != b"MSWIM\x00\x00\x00":
+            raise WindowsBootStageError("Selected file does not have a valid WIM signature")
+
+    if data_root == root or data_root.is_relative_to(root) or root.is_relative_to(data_root):
+        raise WindowsBootStageError("BOOTDATA and FAT32 boot partitions must be separate volumes")
+
     source_stat_before = source.stat()
-    with source.open("rb") as image:
-        image.seek(16 * SECTOR_SIZE)
-        pvd = image.read(SECTOR_SIZE)
-        if len(pvd) != SECTOR_SIZE or pvd[0] != 1 or pvd[1:6] != b"CD001" or pvd[6] != 1:
-            raise IsoInspectionError("ISO-9660 primary volume descriptor not found")
-        root_len = pvd[156]
-        root_record = pvd[156:156 + root_len]
-        if len(root_record) < 34 or root_record[0] < 34 or not (root_record[25] & 0x02):
-            raise IsoInspectionError("ISO root directory record is invalid")
-        root_extent = int.from_bytes(root_record[2:6], "little")
-        root_size = int.from_bytes(root_record[10:14], "little")
+    if source_stat_before.st_size > _free_bytes(data_root):
+        raise OSError("Not enough free space on the BOOTDATA NTFS partition")
+    iso = pycdlib.PyCdlib()
+    try:
+        try:
+            iso.open(str(source), mode="rb")
+            namespace, resolved_paths, sizes = resolve_windows_boot_files(iso)
+        except Exception as exc:
+            if isinstance(exc, (WindowsBootStageError, IsoInspectionError)):
+                raise
+            raise WindowsBootStageError(f"Unable to read Windows ISO: {exc}") from exc
 
         entries = []
         total_bytes = 0
         for iso_name, output_name in _REQUIRED_FILES:
-            extent, size = _find_iso_file(image, root_extent, root_size, iso_name)
-            entries.append((iso_name, output_name, extent, size))
+            actual_path = resolved_paths[iso_name]
+            size = sizes[iso_name]
+            if size > _MAX_FAT32_FILE_SIZE:
+                raise WindowsBootStageError(
+                    f"{iso_name} exceeds the FAT32 4 GiB minus 1 byte file-size limit"
+                )
+            entries.append((iso_name, actual_path, output_name, size))
             total_bytes += size
 
+        # Account for the customized WIM size, not the stock ISO WIM size.
+        total_bytes = sum(
+            size for _iso_name, _actual_path, output_name, size in entries
+            if output_name != "boot.wim"
+        ) + custom_wim_size
         if total_bytes > _free_bytes(root):
-            raise OSError("Not enough free space on the selected boot partition")
+            raise OSError("Not enough free space on the selected FAT32 boot partition")
 
         target.mkdir(parents=True, exist_ok=False)
         staged: list[StagedBootFile] = []
         try:
-            for iso_name, output_name, extent, size in entries:
+            for iso_name, actual_path, output_name, size in entries:
                 destination = target / output_name
                 temporary = target / (output_name + ".bootpro-partial")
                 digest = hashlib.sha256()
                 remaining = size
-                image.seek(extent * SECTOR_SIZE)
-                with temporary.open("xb") as output:
-                    while remaining:
-                        chunk = image.read(min(1024 * 1024, remaining))
-                        if not chunk:
-                            raise IsoInspectionError(
-                                f"Unexpected end of ISO while extracting {iso_name}"
-                            )
-                        output.write(chunk)
-                        digest.update(chunk)
-                        remaining -= len(chunk)
-                    output.flush()
-                    os.fsync(output.fileno())
+                copied = 0
+                with iso.open_file_from_iso(**{namespace: actual_path}) as input_stream:
+                    with temporary.open("xb") as output:
+                        while remaining:
+                            chunk = input_stream.read(min(1024 * 1024, remaining))
+                            if not chunk:
+                                raise IsoInspectionError(
+                                    f"Unexpected end of ISO while extracting {iso_name}"
+                                )
+                            output.write(chunk)
+                            digest.update(chunk)
+                            remaining -= len(chunk)
+                            copied += len(chunk)
+                        output.flush()
+                        os.fsync(output.fileno())
+                if copied != size:
+                    raise IsoInspectionError(
+                        f"Unexpected file length while extracting {iso_name}"
+                    )
                 temporary.rename(destination)
                 staged.append(StagedBootFile(
                     source_path=iso_name,
@@ -247,6 +284,8 @@ def stage_windows_boot_payload(
                     child.unlink(missing_ok=True)
             target.rmdir()
             raise
+    finally:
+        iso.close()
 
     source_stat_after = source.stat()
     if (
@@ -259,11 +298,61 @@ def stage_windows_boot_payload(
         target.rmdir()
         raise WindowsBootStageError("Source ISO changed while staging was in progress")
 
+    # Replace the ISO's stock WinPE with the user-built shared BootPro image.
+    staged_wim = target / "boot.wim"
+    temporary_wim = target / "boot.wim.bootpro-partial"
+    try:
+        with custom_wim.open("rb") as input_stream, temporary_wim.open("xb") as output:
+            import shutil
+            shutil.copyfileobj(input_stream, output, length=1024 * 1024)
+            output.flush()
+            os.fsync(output.fileno())
+        if temporary_wim.stat().st_size != custom_wim_size or _hash_file(temporary_wim) != _hash_file(custom_wim):
+            raise WindowsBootStageError("Customized WinPE copy verification failed")
+        os.replace(temporary_wim, staged_wim)
+    except Exception:
+        temporary_wim.unlink(missing_ok=True)
+        raise
+
+    # Store the selected ISO on the dedicated BOOTDATA NTFS volume. Existing
+    # identical content is reused; a different file with the same name is never overwritten.
+    data_iso_dir = data_root / "ISO"
+    if data_iso_dir.is_symlink():
+        raise WindowsBootStageError("BOOTDATA ISO directory is a symbolic link")
+    data_iso_dir.mkdir(parents=True, exist_ok=True)
+    data_iso = data_iso_dir / source.name
+    if data_iso.is_symlink():
+        raise WindowsBootStageError("Refusing to replace a symbolic link in BOOTDATA")
+    if data_iso.exists():
+        if not data_iso.is_file() or _hash_file(data_iso) != iso_digest:
+            raise WindowsBootStageError(
+                f"BOOTDATA already contains a different file named {source.name}; it was not overwritten"
+            )
+    else:
+        if source_stat_after.st_size > _free_bytes(data_root):
+            raise OSError("Not enough free space on the BOOTDATA NTFS partition")
+        temporary_iso = data_iso.with_name(data_iso.name + ".bootpro-partial")
+        if temporary_iso.exists() or temporary_iso.is_symlink():
+            raise WindowsBootStageError(f"Temporary ISO copy already exists: {temporary_iso}")
+        try:
+            with source.open("rb") as input_stream, temporary_iso.open("xb") as output:
+                import shutil
+                shutil.copyfileobj(input_stream, output, length=4 * 1024 * 1024)
+                output.flush()
+                os.fsync(output.fileno())
+            if temporary_iso.stat().st_size != source_stat_after.st_size or _hash_file(temporary_iso) != iso_digest:
+                raise WindowsBootStageError("Copied ISO verification failed")
+            os.replace(temporary_iso, data_iso)
+        except Exception:
+            temporary_iso.unlink(missing_ok=True)
+            raise
+
     metadata = {
         "schema_version": 1,
         "title": source.name,
         "iso_sha256": iso_digest,
         "iso_size_bytes": source_stat_after.st_size,
+        "custom_boot_wim_sha256": _hash_file(custom_wim),
     }
     metadata_path = target / "metadata.json"
     with metadata_path.open("x", encoding="utf-8") as output:
@@ -271,6 +360,15 @@ def stage_windows_boot_payload(
         output.write("\n")
         output.flush()
         os.fsync(output.fileno())
+
+    for index, item in enumerate(staged):
+        if item.destination.name == "boot.wim":
+            staged[index] = StagedBootFile(
+                source_path="custom BootPro WinPE",
+                destination=item.destination,
+                size_bytes=custom_wim_size,
+                sha256=_hash_file(item.destination),
+            )
 
     payloads = _load_payload_index(images_dir)
     ipxe_content = render_ipxe_windows_menu([

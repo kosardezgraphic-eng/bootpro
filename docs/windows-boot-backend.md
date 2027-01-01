@@ -48,10 +48,10 @@ protocol. The bootstrap script chains to the local FAT32 menu, and the menu
 uses `file:/` URIs to load the staged payload and wimboot. It emits no
 network boot commands.
 
-A dedicated QEMU + OVMF integration test is being added to prove that the
-iPXE EFI binary can chain a local script and read a file from the FAT32 boot
-volume. Passing this test proves local-file access only; it does not prove
-that a Windows image boots.
+The OVMF test `scripts/test-uefi-ipxe-qemu.sh` exercises the complete local
+handoff: GRUB finds and starts the iPXE EFI binary, iPXE chains the local menu,
+and iPXE reads a test file from the FAT32 EFI filesystem. This proves only the
+GRUB-to-iPXE local-file handoff; it does not prove that a Windows image boots.
 
 ## wimboot version and behavior
 
@@ -146,10 +146,13 @@ Implemented:
 - UI selection limited to mounted FAT32 partitions on USB devices.
 - Safe extraction of the four wimboot inputs to a unique folder on FAT32.
 - Local-only iPXE menu generator with filename/metadata sanitization.
-- Pinned iPXE and wimboot build/fetch scripts and QEMU test foundations.
+- Pinned iPXE and wimboot build/fetch scripts; GRUB builds include UDF and
+  loopback readers; the build scripts assemble iPXE and wimboot into the
+  intended UEFI/BIOS USB directory layout.
 
 Not complete:
-- Production GRUB Windows menu entries and firmware-specific wimboot handoff.
+- UEFI/BIOS QEMU tests with official Windows 10 and Windows 11 ISO images.
+- Production validation of firmware-specific wimboot handoff.
 - QEMU boot using a real Windows 10/11 `boot.wim`.
 - WinPE access to the complete installation source on NTFS.
 - Automatic Windows Setup launch and clean return/reboot behavior.

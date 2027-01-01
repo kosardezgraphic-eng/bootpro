@@ -8,7 +8,7 @@ class IpxeWindowsMenuTests(unittest.TestCase):
         script = render_ipxe_windows_menu([
             WindowsPayload("Windows 11", "0123456789abcdef" + "0" * 48),
         ])
-        self.assertIn("item win1 Windows 11", script)
+        self.assertIn("item win1 Install Windows 11 (GPT / UEFI)", script)
         self.assertIn(
             "imgfetch --name BCD file:/BootPro/Images/0123456789abcdef/BCD BCD",
             script,
@@ -18,6 +18,7 @@ class IpxeWindowsMenuTests(unittest.TestCase):
         self.assertNotIn("http://", script.casefold())
         self.assertNotIn("https://", script.casefold())
         self.assertNotIn("dhcp", script.casefold())
+        self.assertIn("Restart to choose Legacy BIOS / MBR", script)
 
     def test_rejects_invalid_iso_digest(self):
         with self.assertRaises(ValueError):
@@ -28,7 +29,7 @@ class IpxeWindowsMenuTests(unittest.TestCase):
             WindowsPayload("Windows\n:reboot\nboot", "a" * 64),
         ])
         self.assertNotIn("\n:reboot\nboot", script)
-        self.assertIn("item win1 Windows :reboot boot", script)
+        self.assertIn("item win1 Install Windows :reboot boot (GPT / UEFI)", script)
 
     def test_rejects_parent_path_for_wimboot(self):
         with self.assertRaises(ValueError):

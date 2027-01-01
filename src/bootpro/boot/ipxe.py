@@ -46,18 +46,25 @@ def render_ipxe_windows_menu(
         "# BOOTPRO_GENERATED_V1",
         "set menu-timeout 0",
         ":start",
-        "menu BootPro - Windows installers",
+        "menu BootPro - Windows installation (GPT / UEFI)",
     ]
     for index, payload in enumerate(payloads, start=1):
         if not _HASH_RE.fullmatch(payload.iso_sha256):
             raise ValueError("ISO SHA-256 must be a hexadecimal digest")
         key = f"win{index}"
         title = _safe_title(payload.title)
-        lines.append(f"item {key} {title}")
+        lines.append(f"item {key} Install {title} (GPT / UEFI)")
     lines.extend([
+        "item legacy Restart to choose Legacy BIOS / MBR",
         "item reboot Restart computer",
         "choose --timeout ${menu-timeout} selected || goto reboot",
         "goto ${selected}",
+        "",
+        ":legacy",
+        'echo This session was started in UEFI mode.',
+        'echo To install using MBR, restart and select the non-UEFI USB entry.',
+        "sleep 8",
+        "reboot",
         "",
     ])
 

@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Cross-platform multiboot USB manager"
 readme = "README.md"
 requires-python = ">=3.10"
-dependencies = ["PySide6>=6.7", "psutil>=5.9"]
+dependencies = ["PySide6>=6.7", "psutil>=5.9", "pycdlib>=1.14.0"]
 
 [project.scripts]
 bootpro = "bootpro.main:main"

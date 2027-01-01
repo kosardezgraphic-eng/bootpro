@@ -7,10 +7,11 @@ BootPro is an independent multiboot USB project for Windows 10/11 installation m
 ## Current desktop capabilities
 
 - Bilingual Persian/English PySide6 interface.
-- Recursive ISO discovery and read-only Windows ISO structure inspection.
+- Recursive ISO discovery and read-only Windows ISO structure inspection using ISO-9660, Joliet, and UDF namespaces.
 - Read-only removable USB disk and mounted partition discovery on Windows and Linux.
+- Non-destructive UEFI boot-file updater that revalidates the selected USB partition and preserves ISO/user data.
 - Only mounted FAT32 partitions on OS-identified USB devices are offered as boot-payload destinations.
-- After confirmation, BootPro extracts four files from the selected ISO to a content-addressed folder on FAT32:
+- After confirmation, BootPro extracts four files from the selected ISO (including UDF-only paths) to a content-addressed folder on FAT32:
   - ISO root: bootmgr
   - boot/BCD
   - boot/boot.sdi
@@ -41,7 +42,7 @@ See [USB layout and safety requirements](docs/usb-layout.md).
 
 The iPXE source is pinned to commit 12798ec29aa8a64d8675c4378b99f5fe28447afb (v2.0.0). wimboot v2.9.0 is fetched only after its binary SHA-256 is verified. Matching source archives and license provenance are collected for distribution compliance.
 
-These are implementation paths, not yet a verified Windows boot feature. Firmware boot tests and physical USB tests are intentionally left for manual validation by the project owner. CI compiles the boot components and runs source-level tests only; it does not claim that a real USB or Windows Setup has booted successfully.
+These are implementation paths, not yet a verified Windows boot feature. CI runs disposable OVMF and SeaBIOS smoke tests for the GRUB menu and an OVMF GRUB-to-iPXE local-file handoff test. These do not boot official Windows 10/11 ISOs and do not prove Windows Setup. Physical USB tests remain manual.
 
 See:
 - [Windows ISO staging](docs/windows-iso-staging.md)
@@ -63,10 +64,14 @@ adds matching ADK WinPE optional components to the copy, looks for ISO files
 under `BOOTDATA:\\ISO`, mounts a selected ISO read-only, and starts its
 `setup.exe`.
 
-This path is not yet validated against real Windows 10/11 installation media.
-It requires the matching Windows ADK/WinPE add-on and language packages.
-Do not treat the prototype as a supported installation path until the
-end-to-end Windows Setup flow is tested. See
+The same customized x64 WinPE image is intended for both UEFI and Legacy BIOS
+wimboot paths; only the firmware-specific boot handoff differs. The PowerShell
+Storage prototype uses matching Windows ADK/WinPE optional components and
+mounts the selected ISO read-only. It requires the matching ADK/WinPE add-on
+and language packages and is not yet validated against real Windows 10/11
+installation media. Do not treat it as a supported installation path until
+the end-to-end Windows Setup flow is tested. See
+[Shared WinPE design and validation](docs/shared-winpe-design.md) and
 [Windows boot backend status](docs/windows-boot-backend.md).
 
 ## GPT, MBR, and firmware behavior
@@ -97,11 +102,11 @@ No DiskPart clean, format, convert, bcdboot, or equivalent target-disk operation
 
 ## CI and manual validation
 
-GitHub Actions builds Windows and Linux desktop packages, compiles the GRUB UEFI/BIOS and iPXE components, and runs source-level and application safety tests. QEMU firmware boot tests and disposable USB-image boot tests are intentionally not run in CI; they are reserved for manual validation by the project owner.
+GitHub Actions builds Windows and Linux desktop packages, compiles GRUB UEFI/BIOS and iPXE, verifies wimboot, runs application/source tests, and performs disposable QEMU firmware smoke tests. The QEMU tests do not include official Windows ISO images; the full Windows Setup chain remains unverified.
 
-QEMU results, when run manually, are not physical-hardware validation. No real Windows 10/11 installation ISO has yet been booted through the complete BootPro chain, and no physical USB/motherboard tests have been completed.
+QEMU results, when run manually, are not physical-hardware validation. No official Windows 10/11 installation ISO has yet been booted through the complete BootPro chain, and no physical USB/motherboard tests have been completed.
 
-A tag such as v0.1.0-preview.1 can trigger a **draft prerelease** only after all required build jobs pass. The preview artifacts are engineering outputs, not a finished multiboot USB installer. Do not use them to install Windows.
+A tag such as v0.1.0-preview.1 can trigger a **draft prerelease** only after all required build jobs pass. The preview artifacts are engineering outputs, not a finished multiboot USB installer. The current updater only replaces three UEFI boot files; it does not create/format a USB or update BIOS MBR. Do not use them to install Windows.
 
 See [preview release procedure](docs/release-preview.md).
 

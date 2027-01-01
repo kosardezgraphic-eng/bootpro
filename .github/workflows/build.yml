@@ -2,7 +2,7 @@ name: Build BootPro
 
 on:
   push:
-    branches: [main, "feature/**"]
+    branches: [main]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: bootpro-${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref }}
+  group: bootpro-${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -38,6 +38,14 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Package application
         run: pyinstaller --noconfirm --clean --windowed --name BootPro src/bootpro/main.py
+      - name: Include PyCdlib LGPL license and corresponding source
+        shell: bash
+        run: |
+          PYCDLIB_VERSION="$(python -c 'import importlib.metadata; print(importlib.metadata.version("pycdlib"))')"
+          mkdir -p third-party-source dist/BootPro/third_party
+          python -m pip download --no-deps --no-binary=:all: "pycdlib==${PYCDLIB_VERSION}" --dest third-party-source
+          cp licenses/PYCDLIB-LGPL-2.1.txt dist/BootPro/third_party/
+          cp third-party-source/* dist/BootPro/third_party/
       - name: Create Windows release archive
         if: runner.os == 'Windows'
         shell: pwsh
@@ -61,12 +69,14 @@ jobs:
       - name: Install GRUB and FAT build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y grub-common grub-efi-amd64-bin dosfstools mtools
+          sudo apt-get install -y grub-common grub-efi-amd64-bin dosfstools mtools qemu-system-x86 ovmf
       - name: Build standalone UEFI x64 application
         run: bash scripts/build-uefi.sh
       - name: Run source-level stage-one tests
         run: python3 -m unittest discover -s tests -p 'test_uefi_stage1.py' -v
-      - name: Upload UEFI stage-one build artifact (not boot-tested)
+      - name: Boot the disposable UEFI FAT image in OVMF
+        run: bash scripts/test-uefi-qemu.sh
+      - name: Upload UEFI stage-one build artifact (GRUB boot smoke-tested only)
         uses: actions/upload-artifact@v4
         with:
           name: BootPro-UEFI-x64-Stage1
@@ -80,16 +90,22 @@ jobs:
       - name: Install GRUB BIOS build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y grub-common grub-pc-bin xorriso
+          sudo apt-get install -y build-essential grub-common grub-pc-bin xorriso qemu-system-x86
       - name: Build Legacy BIOS validation image
         run: bash scripts/build-bios.sh
+      - name: Fetch and stage verified wimboot for BIOS USB layout
+        run: bash scripts/fetch-wimboot.sh
       - name: Run source-level BIOS stage-two tests
         run: python3 -m unittest discover -s tests -p 'test_bios_stage2.py' -v
-      - name: Upload BIOS stage-two build artifact (not boot-tested)
+      - name: Boot the disposable BIOS validation ISO in SeaBIOS
+        run: bash scripts/test-bios-qemu.sh
+      - name: Upload BIOS stage-two build artifact (GRUB boot smoke-tested only)
         uses: actions/upload-artifact@v4
         with:
           name: BootPro-Legacy-BIOS-Stage2
-          path: build/bios/
+          path: |
+            build/bios/
+            build/boot/Tools/
           if-no-files-found: error
 
   ipxe-uefi-local-file:
@@ -99,16 +115,23 @@ jobs:
       - name: Install iPXE build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential git perl liblzma-dev
+          sudo apt-get install -y build-essential git perl liblzma-dev qemu-system-x86 ovmf dosfstools mtools
+      - name: Build standalone UEFI GRUB boot manager
+        run: bash scripts/build-uefi.sh
       - name: Build pinned iPXE UEFI binary
         run: bash scripts/build-ipxe-uefi.sh
       - name: Fetch and verify pinned wimboot release
         run: bash scripts/fetch-wimboot.sh
-      - name: Upload iPXE build and license/source materials
+      - name: Test GRUB to iPXE local file handoff in OVMF
+        run: bash scripts/test-uefi-ipxe-qemu.sh
+      - name: Upload assembled UEFI USB boot files
         uses: actions/upload-artifact@v4
         with:
-          name: BootPro-iPXE-UEFI-Build
-          path: build/ipxe/
+          name: BootPro-UEFI-USB-Boot-Files
+          path: |
+            build/uefi/EFI/
+            build/uefi/BootPro/Tools/
+            build/ipxe/
           if-no-files-found: error
       - name: Upload verified wimboot binary and source archive
         uses: actions/upload-artifact@v4

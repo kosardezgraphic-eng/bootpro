@@ -8,10 +8,10 @@ The CI pipeline produces these separately labeled assets:
 - `BootPro-Linux-x64.tar.gz`: PyInstaller desktop ISO manager for Linux.
 - `BootPro-UEFI-x64-Stage1`: standalone UEFI GRUB stage-one payload.
 - `BootPro-Legacy-BIOS-Stage2`: GRUB BIOS validation payload.
-- `BootPro-iPXE-UEFI-Build`: pinned iPXE EFI binary, build information, license report, local configuration, and source archive.
+- `BootPro-UEFI-USB-Boot-Files`: GRUB EFI fallback loader, local iPXE EFI loader, verified wimboot, and iPXE/wimboot provenance materials.
 - `BootPro-wimboot-2.9.0`: checksum-verified wimboot binary and matching source archive.
 
-These assets are **not** a finished multiboot USB product. The desktop manager can inspect Windows ISO files and stage selected Windows PE boot inputs onto an already-mounted FAT32 partition. The complete Windows boot handoff, Windows Setup source access, final USB writer, and data-preserving updater are still under development.
+These assets are **not** a finished multiboot USB product. The desktop manager can inspect Windows ISO files and stage selected Windows PE boot inputs onto an already-mounted FAT32 partition. The firmware-specific Windows boot handoff is not yet validated with official Windows 10/11 media. Windows Setup source access and the initial USB writer are still under development. A limited UEFI boot-file updater is present; it preserves ISO and user data but does not update the BIOS MBR.
 
 ## Publish a draft release page
 
@@ -29,16 +29,16 @@ The tag-triggered workflow waits for application packaging, UEFI/GRUB compilatio
 
 ## Validation boundary
 
-- CI compiles UEFI and BIOS GRUB payloads and runs source-level tests.
-- CI builds pinned iPXE, runs its per-binary license audit, and verifies the wimboot release checksum.
-- QEMU firmware boot tests and disposable USB-image tests are intentionally excluded from CI; the project owner will perform manual USB/firmware validation.
+- CI compiles UEFI and BIOS GRUB payloads, runs source-level tests, and boots disposable GRUB-only images under OVMF and SeaBIOS.
+- CI builds pinned iPXE, runs its per-binary license audit, verifies the wimboot release checksum, and assembles the UEFI/BIOS boot component directory layouts.
+- QEMU smoke tests only prove that GRUB starts in OVMF/SeaBIOS; they do not contain official Windows 10/11 ISOs and do not prove Windows Setup boot. Official ISO end-to-end tests remain a release gate.
 - CI does not prove that Windows Setup boots.
 - CI does not write to physical USB devices or internal disks.
 - No physical motherboard/USB acceptance test is represented by CI results.
 
 ## Required work before a stable release
 
-1. Complete the independent Windows ISO boot backend and verify the iPXE/wimboot handoff.
+1. Run OVMF + Windows 10/11 ISO and SeaBIOS + Windows 10/11 ISO end-to-end tests, then fix any boot-handoff failures.
 2. Prove ISO discovery, selected ISO handoff, WinPE media remount and Setup launch for supported Windows 10/11 media.
 3. Build the final MBR USB layout with FAT32 boot partition and NTFS data partition; validate BIOS and UEFI removable-media boot from the same USB manually.
 4. Implement a USB installer with device model/capacity display and two explicit confirmations, restricted to the selected USB only.
