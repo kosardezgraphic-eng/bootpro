@@ -115,11 +115,7 @@ Two scripts now implement a testable prototype for the source-access stage:
 Example from an elevated Windows ADK PowerShell environment (use the matching ADK WinPE OC folder and language):
 
 ```powershell
-.\scripts\patch-winpe.ps1 \\
-  -SourceBootWim .\sources\boot.wim \\
-  -OutputBootWim .\build\bootpro.wim \\
-  -WinPEOcRoot 'C:\\Program Files (x86)\\Windows Kits\\10\\Assessment and Deployment Kit\\Windows Preinstallation Environment\\amd64\\WinPE_OCs' \\
-  -Language en-us -ImageIndex 2
+.\scripts\patch-winpe.ps1 -SourceBootWim .\sources\boot.wim -OutputBootWim .\build\bootpro.wim -WinPEOcRoot 'C:\Program Files (x86)\Windows Kits\10\Assessment and Deployment Kit\Windows Preinstallation Environment\amd64\WinPE_OCs' -Language en-us -ImageIndex 2
 ```
 
 The default image index is 2 because Windows installation media commonly stores Windows Setup in index 2; this must be verified with `dism /Get-WimInfo` for each source ISO. The correct language package folder must exist. The script intentionally fails if required CABs are missing.
