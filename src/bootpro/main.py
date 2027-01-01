@@ -346,7 +346,7 @@ class BootProWindow(QMainWindow):
         )
         QMessageBox.information(
             self, self.t("stage"),
-            self.t("stage_done").format(files, result.iso_sha256),
+            self.t("stage_done").format(\n                files, result.ipxe_menu, result.bios_menu, result.iso_sha256\n            ),
         )
 
 
