@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QApplication, QFileDialog, QHBoxLayout, QLabel, QListWidget,
+    QApplication, QFileDialog, QComboBox, QHBoxLayout, QLabel, QListWidget,
     QMainWindow, QMessageBox, QPushButton, QVBoxLayout, QWidget,
 )
 
@@ -164,9 +164,7 @@ class BootProWindow(QMainWindow):
         self.iso_list.clear()
         for item in entries:
             size_gib = item.size_bytes / (1024 ** 3)
-            self.iso_list.addItem(
-                f"{item.relative_path}  ({size_gib:.2f} GiB)"
-            )
+            self.iso_list.addItem(f"{item.relative_path}  ({size_gib:.2f} GiB)")
         self.count_label.setText(self.t("count").format(len(entries)))
 
 
