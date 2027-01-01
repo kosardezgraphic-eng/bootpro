@@ -95,6 +95,8 @@ timeout 35s qemu-system-x86_64 \
   -drive if=none,id=bootusb,format=raw,file="$ESP" \
   -device qemu-xhci \
   -device usb-storage,drive=bootusb,bootindex=0 \
+  -netdev user,id=net0 \
+  -device e1000,netdev=net0 \
   -boot menu=off \
   -display none \
   -serial "file:$SERIAL_LOG" \
