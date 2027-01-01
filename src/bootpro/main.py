@@ -43,12 +43,16 @@ TEXT = {
         "update_error": "به‌روزرسانی انجام نشد: {}",
         "update_none": "ابتدا یک پارتیشن FAT32 روی USB و پوشه خروجی BootPro-UEFI-USB-Boot-Files را انتخاب کنید.",
         "stage_confirm": (
-            "چهار فایل بوت ویندوز از ISO انتخاب‌شده فقط در پارتیشن FAT32 انتخابی کپی می‌شوند. "
-            "ISO اصلی تغییر نمی‌کند و هیچ پارتیشنی فرمت یا پاک نمی‌شود. ادامه می‌دهید؟"
+            "فایل‌های بوت و WinPE سفارشی روی پارتیشن FAT32 کپی می‌شوند و ISO انتخابی "
+            "در پوشه ISO پارتیشن NTFS با برچسب BOOTDATA همین فلش ذخیره می‌شود. "
+            "فایل هم‌نام متفاوت بازنویسی نمی‌شود؛ هیچ پارتیشنی فرمت یا پاک نمی‌شود. ادامه؟"
         ),
-        "stage_done": "فایل‌های WinPE کپی و منوهای محلی تولید شدند (هنوز بوت‌لودرهای نهایی روی فلش نصب نشده‌اند):\n{}\nمنوی UEFI: {}\nمنوی BIOS: {}\nSHA-256 ISO: {}",
+        "stage_done": "WinPE سفارشی نصب شد و ISO با SHA-256 بررسی و در BOOTDATA ذخیره شد.\n{}\nUEFI: {}\nBIOS: {}\nSHA-256 ISO: {}",
         "stage_error": "آماده‌سازی انجام نشد: {}",
-        "stage_none": "ابتدا یک ISO و پارتیشن FAT32 روی فلش USB انتخاب کنید.",
+        "stage_none": "یک ISO، پارتیشن FAT32 و پارتیشن NTFS با برچسب BOOTDATA روی همان USB لازم است.",
+        "custom_wim": "انتخاب WinPE سفارشی BootPro",
+        "bootdata_missing": "روی همین USB پارتیشن NTFS متصل با برچسب BOOTDATA پیدا نشد.",
+        "bootdata_ambiguous": "چند پارتیشن BOOTDATA روی همین USB پیدا شد؛ فقط باید یکی وجود داشته باشد.",
         "iso_label": "فایل ISO",
         "windows_media": "رسانه نصب ویندوز",
         "uefi_structure": "ساختار بوت UEFI x64",
@@ -92,13 +96,17 @@ TEXT = {
         "update_error": "Update failed: {}",
         "update_none": "Select a FAT32 USB partition and the extracted BootPro-UEFI-USB-Boot-Files folder first.",
         "stage_confirm": (
-            "Only the four Windows boot files will be copied from the selected ISO "
-            "to the selected FAT32 partition. The original ISO stays unchanged. "
-            "No partition will be formatted or erased. Continue?"
+            "The Windows boot files and customized WinPE will be copied to FAT32. "
+            "The selected ISO will be stored under ISO on the NTFS BOOTDATA partition "
+            "of the same USB. A different same-name file is never overwritten. "
+            "No partition is formatted or erased. Continue?"
         ),
-        "stage_done": "WinPE files copied and local menus generated (final bootloader binaries are not installed yet):\n{}\nUEFI menu: {}\nBIOS menu: {}\nISO SHA-256: {}",
+        "stage_done": "Customized WinPE staged and ISO copied to BOOTDATA with SHA-256 verification.\n{}\nUEFI: {}\nBIOS: {}\nISO SHA-256: {}",
         "stage_error": "Staging failed: {}",
-        "stage_none": "Select an ISO and a FAT32 partition on a USB device first.",
+        "stage_none": "An ISO, a FAT32 partition, and an NTFS BOOTDATA partition on the same USB are required.",
+        "custom_wim": "Choose customized BootPro WinPE",
+        "bootdata_missing": "No mounted NTFS BOOTDATA partition was found on this USB.",
+        "bootdata_ambiguous": "Multiple BOOTDATA partitions were found on this USB; exactly one is required.",
         "iso_label": "ISO file",
         "windows_media": "Windows installer media",
         "uefi_structure": "UEFI x64 boot structure",
@@ -132,6 +140,7 @@ class BootProWindow(QMainWindow):
         self.iso_root: Path | None = None
         self.iso_entries: list[IsoEntry] = []
         self.boot_partitions: list[BootPartition] = []
+        self.removable_partitions: list[BootPartition] = []
         self.setMinimumSize(820, 600)
 
         root = QWidget()
@@ -253,6 +262,7 @@ class BootProWindow(QMainWindow):
         self.boot_partitions = []
         try:
             all_partitions = list_removable_partitions()
+            self.removable_partitions = all_partitions
             self.boot_partitions = [
                 part for part in all_partitions
                 if part.filesystem.casefold() in {"vfat", "fat", "fat32"}
@@ -385,12 +395,34 @@ class BootProWindow(QMainWindow):
             QMessageBox.warning(self, self.t("stage"), self.t("fat32_only"))
             return
         iso = self.iso_entries[row]
+        data_candidates = [
+            part for part in self.removable_partitions
+            if part.disk_device == partition.disk_device
+            and part.device != partition.device
+            and part.filesystem.casefold() == "ntfs"
+            and part.label.casefold() == "bootdata"
+        ]
+        if not data_candidates:
+            QMessageBox.warning(self, self.t("stage"), self.t("bootdata_missing"))
+            return
+        if len(data_candidates) != 1:
+            QMessageBox.warning(self, self.t("stage"), self.t("bootdata_ambiguous"))
+            return
+        data_partition = data_candidates[0]
+        custom_wim, _ = QFileDialog.getOpenFileName(
+            self, self.t("custom_wim"), str(Path.home()),
+            "Windows image (*.wim);;All files (*)",
+        )
+        if not custom_wim:
+            return
         confirmation = (
             f"{self.t('stage_confirm')}\n\n"
             f"USB: {partition.disk_name}\n"
-            f"Device: {partition.device}\n"
-            f"Partition: {partition.mountpoint}\n"
-            f"ISO: {iso.path.name}"
+            f"Disk: {partition.disk_device}\n"
+            f"FAT32: {partition.device} | {partition.mountpoint}\n"
+            f"BOOTDATA: {data_partition.device} | {data_partition.mountpoint}\n"
+            f"ISO: {iso.path.name}\n"
+            f"Customized WinPE: {custom_wim}"
         )
         answer = QMessageBox.question(
             self, self.t("stage"), confirmation,
@@ -400,7 +432,10 @@ class BootProWindow(QMainWindow):
         if answer != QMessageBox.StandardButton.Yes:
             return
         try:
-            result = stage_windows_boot_payload(iso.path, partition.mountpoint)
+            result = stage_windows_boot_payload(
+                iso.path, partition, custom_boot_wim=custom_wim,
+                boot_data_partition=data_partition,
+            )
         except (WindowsBootStageError, IsoInspectionError, OSError) as exc:
             QMessageBox.warning(
                 self, self.t("stage"), self.t("stage_error").format(exc)
