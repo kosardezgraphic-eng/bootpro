@@ -6,7 +6,7 @@ they are separate boot executables copied to the USB boot partition.
 
 | Component | Pin | License/source note |
 |---|---|---|
-| GNU GRUB 2 | Ubuntu distribution package used by CI | GPL-licensed. Exact package version and corresponding source/notices must accompany redistributed GRUB binaries. |
+| GNU GRUB 2 | Ubuntu distribution package used by CI | GPL-licensed. Exact package version and corresponding source/notices must accompany redistributed GRUB binaries. |\n| PyCdlib | Python dependency (minimum 1.14.0) | LGPL-2.1-only. Include the license text and preserve the library's notices in application distributions. |
 | iPXE | Commit 12798ec29aa8a64d8675c4378b99f5fe28447afb (v2.0.0) | iPXE files declare GPL-2.0-or-later and/or UBDL. The exact resulting binary license must be obtained with make bin-x86_64-efi/ipxe.efi.licence; do not assume one license applies to every object. |
 | wimboot | Commit e5875648bd52a3b915ae54933d9adf8ac763baca (v2.9.0) | GPL-2.0. The official binary is SHA-256 verified and its exact matching source archive is packaged. |
 
