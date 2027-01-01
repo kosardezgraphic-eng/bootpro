@@ -38,6 +38,7 @@ def render_ipxe_windows_menu(
 
     lines = [
         "#!ipxe",
+        "# BOOTPRO_GENERATED_V1",
         "set menu-timeout 0",
         ":start",
         "menu BootPro - Windows installers",
