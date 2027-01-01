@@ -28,7 +28,7 @@ def render_bios_windows_entry(entry: BiosWindowsEntry) -> str:
     if not _HASH_RE.fullmatch(entry.iso_sha256):
         raise ValueError("ISO SHA-256 must be a hexadecimal digest")
     folder = f"/BootPro/Images/{entry.iso_sha256[:16]}"
-    title = _quote_grub(entry.title)
+    title = _quote_grub(f"Install {entry.title} (MBR / Legacy BIOS)")
     lines = [
         f"menuentry {title} {{",
         '    if [ "$grub_platform" = "pc" ]; then',
@@ -69,6 +69,11 @@ def render_bios_windows_menu(entries: list[BiosWindowsEntry]) -> str:
         'if [ "$grub_platform" != "pc" ]; then',
         '    echo "BootPro Legacy BIOS menu loaded outside BIOS mode."',
         "fi",
+        'menuentry "Restart to choose GPT / UEFI" {',
+        '    echo "Restart and select the UEFI USB boot entry in firmware."',
+        "    sleep 6",
+        "    reboot",
+        "}",
         "",
     ]
     for entry in entries:
