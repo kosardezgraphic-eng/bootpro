@@ -109,7 +109,7 @@ set -e
 # iPXE's serial console can emit each byte twice under OVMF/QEMU.
 # Collapse adjacent duplicate characters before checking the deterministic markers.
 NORMALIZED_LOG="$WORK/qemu-serial-normalized.log"
-sed -E 's/(.)\\1/\\1/g' "$SERIAL_LOG" > "$NORMALIZED_LOG"
+sed -E 's/(.)\1/\1/g' "$SERIAL_LOG" > "$NORMALIZED_LOG"
 
 if grep -q "BOOTPRO_IPXE_LOCAL_MENU_OK" "$NORMALIZED_LOG" \
   && grep -q "BOOTPRO_IPXE_LOCAL_FILE_OK" "$NORMALIZED_LOG"; then
