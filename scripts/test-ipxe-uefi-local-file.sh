@@ -41,10 +41,23 @@ VARS="$WORK/OVMF_VARS.fd"
 SERIAL_LOG="$WORK/qemu-serial.log"
 truncate -s 64M "$ESP"
 mkfs.vfat "$ESP" >/dev/null
-mmd -i "$ESP" ::/EFI ::/EFI/BOOT
+mmd -i "$ESP" ::/EFI ::/EFI/BOOT ::/BootPro
 mcopy -i "$ESP" "$OUT/BOOTX64.EFI" ::/EFI/BOOT/BOOTX64.EFI
 printf '%s\n' "BOOTPRO_LOCAL_FILE_PROBE" > "$WORK/probe.txt"
+cat > "$WORK/bootpro.ipxe" <<'EOF'
+#!ipxe
+echo BOOTPRO_IPXE_LOCAL_MENU_STARTED
+imgfetch --name probe file:///probe.txt probe || goto failed
+imgstat
+echo BOOTPRO_IPXE_LOCAL_FILE_OK
+sleep 1
+exit
+:failed
+echo BOOTPRO_IPXE_LOCAL_FILE_FAILED
+shell
+EOF
 mcopy -i "$ESP" "$WORK/probe.txt" ::/probe.txt
+mcopy -i "$ESP" "$WORK/bootpro.ipxe" ::/BootPro/bootpro.ipxe
 cp "$EFI_VARS_TEMPLATE" "$VARS"
 
 set +e
