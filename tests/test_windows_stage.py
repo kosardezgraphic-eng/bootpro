@@ -83,6 +83,13 @@ class WindowsBootStageTests(unittest.TestCase):
             self.assertEqual(
                 {item.source_path for item in result.files}, set(expected)
             )
+            self.assertTrue(result.ipxe_menu.is_file())
+            self.assertTrue(result.bios_menu.is_file())
+            self.assertIn("BOOTPRO_GENERATED_V1", result.ipxe_menu.read_text())
+            self.assertIn("BOOTPRO_GENERATED_V1", result.bios_menu.read_text())
+            self.assertIn("Windows installer", result.ipxe_menu.read_text())
+            self.assertIn("linux16 /BootPro/Tools/wimboot", result.bios_menu.read_text())
+            self.assertTrue((result.destination_root / "metadata.json").is_file())
             for item in result.files:
                 self.assertEqual(item.destination.read_bytes(), expected[item.source_path])
                 self.assertEqual(len(item.sha256), 64)
