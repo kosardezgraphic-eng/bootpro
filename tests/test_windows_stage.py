@@ -63,7 +63,7 @@ class WindowsBootStageTests(unittest.TestCase):
             self.assertTrue(result.bios_menu.is_file())
             self.assertIn("BOOTPRO_GENERATED_V1", result.ipxe_menu.read_text())
             self.assertIn("BOOTPRO_GENERATED_V1", result.bios_menu.read_text())
-            self.assertIn("item win1 windows.iso", result.ipxe_menu.read_text())
+            self.assertIn("item win1 Install windows.iso (GPT / UEFI)", result.ipxe_menu.read_text())
             self.assertIn("linux16 /BootPro/Tools/wimboot", result.bios_menu.read_text())
             self.assertTrue((result.destination_root / "metadata.json").is_file())
             for item in result.files:
