@@ -41,7 +41,7 @@ fi
 
 # Build the binary and run iPXE's licence audit in the same make invocation.
 # The audit relies on the target dependency graph populated for the binary.
-make -C "$IPXE_DIR/src" \
+make -j2 -C "$IPXE_DIR/src" \
   bin-x86_64-efi/snp.efi \
   bin-x86_64-efi/snp.efi.licence \
   EMBED="$EMBED_SCRIPT" > "$OUT/BUILD-LICENCE.txt" 2>&1 || {
