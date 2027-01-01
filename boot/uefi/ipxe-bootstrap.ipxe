@@ -1,0 +1,6 @@
+#!ipxe
+echo BOOTPRO_IPXE_UEFI_BOOTSTRAP
+chain file:///BootPro/bootpro.ipxe || goto failed
+:failed
+echo BOOTPRO_IPXE_LOCAL_MENU_NOT_FOUND
+shell
