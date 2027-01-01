@@ -26,7 +26,7 @@ If a USB already has Ventoy installed and its data partition is mounted, BootPro
 2. In BootPro, select the folder containing your ISO files and scan it.
 3. Select the ISO and the detected Ventoy data partition, then confirm **Copy selected ISO to Ventoy**.
 4. Reboot and choose the USB in the firmware boot menu. Select its **UEFI** entry for a UEFI/GPT Windows installation, or its Legacy/CSM entry only where that mode is supported.
-5. Select the Windows ISO in Ventoy's own menu. If the normal mode fails with an official Windows ISO, Ventoy offers WIMBOOT as a fallback.
+5. Select the Windows ISO in Ventoy's own menu. If the normal mode fails with an official Windows ISO, press **W** in Ventoy's menu to use WIMBOOT as a fallback; Ventoy documents this mode for official Windows ISO files and some WinPE images.
 
 BootPro does not change the target disk's partition table. If Windows Setup reports a GPT/MBR mismatch, the user must decide how to proceed; BootPro will not convert the target disk.
 
