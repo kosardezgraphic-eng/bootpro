@@ -24,7 +24,7 @@ cp "$ROOT/boot/bios/grub.cfg" "$ISO_ROOT/boot/grub/grub.cfg"
 
 grub-mkrescue \
   --directory="$GRUB_PC_MODULE_DIR" \
-  --modules="normal configfile echo test sleep halt reboot serial terminal part_msdos fat ntfs search search_fs_file linux16 cpio" \
+  --modules="normal configfile echo test sleep halt reboot serial terminal part_msdos fat ntfs search search_fs_file linux16" \
   --output="$OUT/BootPro-BIOS-Stage2.iso" \
   "$ISO_ROOT"
 
