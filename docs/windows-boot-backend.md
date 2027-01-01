@@ -14,6 +14,12 @@ The production backend must provide ISO-as-virtual-optical-media semantics (the 
 - A menu item may report the active firmware mode and guide the user back to firmware setup; it must never claim that selecting GPT/MBR changes firmware mode.
 - BootPro must not inspect or alter the target disk's partition table as part of this flow.
 
+## Current safe preflight implementation
+
+BootPro now includes a read-only ISO-9660 inspector. It checks for the Windows setup file layout (`BOOTMGR`, `BOOT/BCD`, `SOURCES/BOOT.WIM`, and `EFI/BOOT/BOOTX64.EFI`), validates the El Torito boot catalog entries, and can report a SHA-256 digest. The desktop manager exposes this through **Inspect selected ISO**. This confirms media structure only; it does not prove that a given firmware can boot the image and does not launch Windows Setup.
+
+Windows-named ISO entries in the GRUB preview menu explicitly report that the Windows boot backend is not installed. They are no longer shown with a misleading generic loopback action.
+
 ## Non-destructive requirements
 
 The Windows backend must:
