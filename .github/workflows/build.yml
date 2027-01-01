@@ -33,7 +33,7 @@ jobs:
       - name: Run safety and boot-menu tests
         run: python -m unittest discover -s tests -v
       - name: Package application
-        run: pyinstaller --noconfirm --clean --windowed --name BootPro --collect-all PySide6 src/bootpro/main.py
+        run: pyinstaller --noconfirm --clean --windowed --name BootPro src/bootpro/main.py
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
