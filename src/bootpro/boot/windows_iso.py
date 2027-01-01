@@ -59,9 +59,9 @@ def _parse_record(record: bytes) -> tuple[str, int, int, bool] | None:
     if 33 + name_len > length:
         raise IsoInspectionError("Invalid ISO directory identifier")
     raw_name = record[33:33 + name_len]
-    if raw_name == b"\\x00":
+    if raw_name == b"\x00":
         name = "."
-    elif raw_name == b"\\x01":
+    elif raw_name == b"\x01":
         name = ".."
     else:
         name = raw_name.decode("ascii", errors="replace")
@@ -136,7 +136,7 @@ def _el_torito_entries(handle) -> tuple[bool, bool, bool]:
     ) & 0xFFFF
     valid = (
         validation[0] == 1
-        and validation[30:32] == b"\\x55\\xaa"
+        and validation[30:32] == b"\x55\\xaa"
         and checksum == 0
     )
     if not valid:
