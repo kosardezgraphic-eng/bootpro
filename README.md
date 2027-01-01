@@ -67,4 +67,4 @@ Windows 11's supported installation path is UEFI + GPT. Legacy BIOS + MBR is not
 
 ## Build
 
-GitHub Actions builds Windows and Linux desktop artifacts on pushes and tags.
+GitHub Actions builds Windows and Linux desktop artifacts on pushes and tags. These are preview manager builds; they have not been validated as standalone bootable USB installers or tested on physical hardware.
