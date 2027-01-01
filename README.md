@@ -19,6 +19,16 @@ Cross-platform multiboot USB project for Windows and Linux.
 
 If a USB already has Ventoy installed and its data partition is mounted, BootPro can detect the existing `Ventoy` data volume and copy selected ISO files to it. Copying requires an explicit confirmation, never overwrites an existing file (a numbered filename is chosen instead), verifies the copied bytes with SHA-256, and uses a temporary non-ISO filename until the copy is complete. It does not install, update, or bundle Ventoy and does not format or repartition the USB. The actual boot menu and Windows ISO boot in this compatibility mode are provided by the already-installed Ventoy runtime.
 
+### Using this compatibility mode
+
+1. Connect a USB that already has a working Ventoy installation and ensure its data partition is mounted by Windows or Linux.
+2. In BootPro, select the folder containing your ISO files and scan it.
+3. Select the ISO and the detected Ventoy data partition, then confirm **Copy selected ISO to Ventoy**.
+4. Reboot and choose the USB in the firmware boot menu. Select its **UEFI** entry for a UEFI/GPT Windows installation, or its Legacy/CSM entry only where that mode is supported.
+5. Select the Windows ISO in Ventoy's own menu. If the normal mode fails with an official Windows ISO, Ventoy offers WIMBOOT as a fallback.
+
+BootPro does not change the target disk's partition table. If Windows Setup reports a GPT/MBR mismatch, the user must decide how to proceed; BootPro will not convert the target disk.
+
 BootPro does not currently prepare a new bootable USB from a blank drive. That would require a separately designed and explicitly authorized installation flow; this project does not silently initialize or erase drives.
 
 ## Current implementation status
