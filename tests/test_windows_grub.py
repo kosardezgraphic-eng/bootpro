@@ -15,6 +15,7 @@ class BiosWindowsMenuTests(unittest.TestCase):
         self.assertIn("linux16 /BootPro/Tools/wimboot", config)
         self.assertIn("newc:BCD:/BootPro/Images/0123456789abcdef/BCD", config)
         self.assertIn("newc:boot.wim:", config)
+        self.assertIn("not officially supported", config)
         self.assertNotIn("diskpart", config.casefold())
         self.assertNotIn("format", config.casefold())
 
