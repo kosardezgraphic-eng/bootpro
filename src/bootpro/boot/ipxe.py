@@ -7,6 +7,7 @@ from pathlib import PurePosixPath
 
 
 _HASH_RE = re.compile(r"^[0-9a-f]{16,64}$")
+_SAFE_PATH_RE = re.compile(r"^/[A-Za-z0-9._/-]+$")
 
 
 @dataclass(frozen=True)
@@ -22,6 +23,7 @@ def _safe_title(value: str) -> str:
         " " if ord(char) < 32 or ord(char) == 127 else char
         for char in value
     )
+    cleaned = cleaned.replace("$", "_").replace("{", "_").replace("}", "_")
     return " ".join(cleaned.split())[:100] or "Windows installer"
 
 
@@ -33,7 +35,10 @@ def render_ipxe_windows_menu(
     """Render a local-file-only iPXE menu; no network commands are emitted."""
     if not payloads:
         raise ValueError("At least one staged Windows payload is required")
-    if not wimboot_path.startswith("/") or ".." in PurePosixPath(wimboot_path).parts:
+    if (
+        not _SAFE_PATH_RE.fullmatch(wimboot_path)
+        or ".." in PurePosixPath(wimboot_path).parts
+    ):
         raise ValueError("wimboot path must be an absolute path on the FAT32 volume")
 
     lines = [
