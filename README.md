@@ -41,7 +41,7 @@ See [USB layout and safety requirements](docs/usb-layout.md).
 
 The iPXE source is pinned to commit 12798ec29aa8a64d8675c4378b99f5fe28447afb (v2.0.0). wimboot v2.9.0 is fetched only after its binary SHA-256 is verified. Matching source archives and license provenance are collected for distribution compliance.
 
-These are implementation paths, not yet a verified Windows boot feature. A QEMU test is being added for iPXE's local FAT32 file access. The BIOS and UEFI wimboot handoffs still require validation against real Windows 10/11 boot.wim images.
+These are implementation paths, not yet a verified Windows boot feature. Firmware boot tests and physical USB tests are intentionally left for manual validation by the project owner. CI compiles the boot components and runs source-level tests only; it does not claim that a real USB or Windows Setup has booted successfully.
 
 See:
 - [Windows ISO staging](docs/windows-iso-staging.md)
@@ -95,15 +95,13 @@ Before any future blank-USB preparation, the writer must:
 
 No DiskPart clean, format, convert, bcdboot, or equivalent target-disk operation is part of the current staging/boot code. Windows Setup has its own disk tools; BootPro cannot prevent a user from manually changing disks inside Windows Setup, but BootPro itself will not initiate such operations.
 
-## CI and preview artifacts
+## CI and manual validation
 
-GitHub Actions currently builds Windows and Linux desktop packages and validates GRUB UEFI/BIOS foundations. Additional jobs are being added for:
-- iPXE UEFI local FAT32 file access under QEMU + OVMF.
-- A disposable MBR + FAT32 + NTFS USB image booted as USB storage in SeaBIOS and OVMF.
+GitHub Actions builds Windows and Linux desktop packages, compiles the GRUB UEFI/BIOS and iPXE components, and runs source-level and application safety tests. QEMU firmware boot tests and disposable USB-image boot tests are intentionally not run in CI; they are reserved for manual validation by the project owner.
 
-QEMU results are not physical-hardware validation. No real Windows 10/11 installation ISO has yet been booted through the complete BootPro chain, and no physical USB/motherboard tests have been completed.
+QEMU results, when run manually, are not physical-hardware validation. No real Windows 10/11 installation ISO has yet been booted through the complete BootPro chain, and no physical USB/motherboard tests have been completed.
 
-A tag such as v0.1.0-preview.1 can trigger a **draft prerelease** only after all required CI jobs pass. The preview artifacts are engineering outputs, not a finished multiboot USB installer. Do not use them to install Windows.
+A tag such as v0.1.0-preview.1 can trigger a **draft prerelease** only after all required build jobs pass. The preview artifacts are engineering outputs, not a finished multiboot USB installer. Do not use them to install Windows.
 
 See [preview release procedure](docs/release-preview.md).
 
