@@ -134,6 +134,8 @@ def copy_iso_without_overwrite(source: str | Path, destination_root: str | Path)
         partial_index += 1
 
     source_stat_before = source_path.stat()
+    if source_stat_before.st_size > shutil.disk_usage(root).free:
+        raise OSError("Not enough free space on the selected Ventoy partition")
     digest = hashlib.sha256()
     copied = 0
     created_partial = False
