@@ -54,6 +54,21 @@ Starting WinPE is not sufficient to install Windows. Windows Setup must also rea
 
 The preferred native candidate is a BootPro-specific copy of boot.wim with the matching WinPE PowerShell and StorageWMI optional components, allowing WinPE to use Mount-DiskImage on the original ISO. This requires matching Windows ADK/WinPE packages and must be tested. The alternative is to create an expanded setup-source directory on NTFS while retaining the original ISO. Neither approach is claimed to work yet.
 
+## Experimental Windows Setup launcher
+
+The repository includes an experimental WinPE customization script
+(`scripts/patch-winpe.ps1`) and a WinPE menu/ISO launcher
+(`scripts/winpe-startup.ps1`). The prototype copies the source `boot.wim`,
+adds matching ADK WinPE optional components to the copy, looks for ISO files
+under `BOOTDATA:\\ISO`, mounts a selected ISO read-only, and starts its
+`setup.exe`.
+
+This path is not yet validated against real Windows 10/11 installation media.
+It requires the matching Windows ADK/WinPE add-on and language packages.
+Do not treat the prototype as a supported installation path until the
+end-to-end Windows Setup flow is tested. See
+[Windows boot backend status](docs/windows-boot-backend.md).
+
 ## GPT, MBR, and firmware behavior
 
 The motherboard firmware determines whether the USB starts in UEFI or Legacy BIOS mode. GRUB cannot switch a running machine between these modes.
