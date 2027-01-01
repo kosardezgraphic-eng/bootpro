@@ -3,12 +3,14 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="${OUT_DIR:-$ROOT/build/boot/Tools}"
+UEFI_TOOLS="$ROOT/build/uefi/BootPro/Tools"
+BIOS_TOOLS="$ROOT/build/bios/BootPro/Tools"
 WORK="${WORK_DIR:-$ROOT/build/deps}"
 VERSION="v2.9.0"
 WIMBOOT_COMMIT="e5875648bd52a3b915ae54933d9adf8ac763baca"
 BINARY_SHA256="5f067ccdc4d084d5bf77b6c853bd0f8402dfc2b4cd1b103d358993ae97fae8e3"
 
-mkdir -p "$OUT" "$WORK"
+mkdir -p "$OUT" "$WORK" "$UEFI_TOOLS" "$BIOS_TOOLS"
 for tool in curl sha256sum git; do
   command -v "$tool" >/dev/null || {
     echo "ERROR: required tool missing: $tool" >&2
@@ -24,6 +26,8 @@ printf '%s  %s\n' "$BINARY_SHA256" "$WORK/wimboot" | sha256sum --check --status 
   exit 1
 }
 install -m 0644 "$WORK/wimboot" "$OUT/wimboot"
+install -m 0644 "$WORK/wimboot" "$UEFI_TOOLS/wimboot"
+install -m 0644 "$WORK/wimboot" "$BIOS_TOOLS/wimboot"
 
 SOURCE_DIR="$WORK/wimboot-source"
 if [[ ! -d "$SOURCE_DIR/.git" ]]; then
@@ -47,4 +51,8 @@ printf '%s\n' \
   "source archive: wimboot-2.9.0-source.tar.gz" \
   > "$OUT/wimboot-BUILD-INFO.txt"
 
-echo "Verified wimboot $VERSION installed in $OUT"
+cp "$OUT/wimboot-2.9.0-source.tar.gz" "$UEFI_TOOLS/"
+cp "$OUT/wimboot-BUILD-INFO.txt" "$UEFI_TOOLS/"
+cp "$OUT/wimboot-2.9.0-source.tar.gz" "$BIOS_TOOLS/"
+cp "$OUT/wimboot-BUILD-INFO.txt" "$BIOS_TOOLS/"
+echo "Verified wimboot $VERSION installed in $OUT, $UEFI_TOOLS and $BIOS_TOOLS"
