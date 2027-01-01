@@ -61,12 +61,14 @@ jobs:
       - name: Install GRUB and FAT build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y grub-common grub-efi-amd64-bin dosfstools mtools
+          sudo apt-get install -y grub-common grub-efi-amd64-bin dosfstools mtools qemu-system-x86 ovmf
       - name: Build standalone UEFI x64 application
         run: bash scripts/build-uefi.sh
       - name: Run source-level stage-one tests
         run: python3 -m unittest discover -s tests -p 'test_uefi_stage1.py' -v
-      - name: Upload UEFI stage-one build artifact (not boot-tested)
+      - name: Boot the disposable UEFI FAT image in OVMF
+        run: bash scripts/test-uefi-qemu.sh
+      - name: Upload UEFI stage-one build artifact (GRUB boot smoke-tested only)
         uses: actions/upload-artifact@v4
         with:
           name: BootPro-UEFI-x64-Stage1
@@ -80,14 +82,16 @@ jobs:
       - name: Install GRUB BIOS build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y grub-common grub-pc-bin xorriso
+          sudo apt-get install -y grub-common grub-pc-bin xorriso qemu-system-x86
       - name: Build Legacy BIOS validation image
         run: bash scripts/build-bios.sh
       - name: Fetch and stage verified wimboot for BIOS USB layout
         run: bash scripts/fetch-wimboot.sh
       - name: Run source-level BIOS stage-two tests
         run: python3 -m unittest discover -s tests -p 'test_bios_stage2.py' -v
-      - name: Upload BIOS stage-two build artifact (not boot-tested)
+      - name: Boot the disposable BIOS validation ISO in SeaBIOS
+        run: bash scripts/test-bios-qemu.sh
+      - name: Upload BIOS stage-two build artifact (GRUB boot smoke-tested only)
         uses: actions/upload-artifact@v4
         with:
           name: BootPro-Legacy-BIOS-Stage2
