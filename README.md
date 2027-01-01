@@ -9,6 +9,7 @@ BootPro is an independent multiboot USB project for Windows 10/11 installation m
 - Bilingual Persian/English PySide6 interface.
 - Recursive ISO discovery and read-only Windows ISO structure inspection using ISO-9660, Joliet, and UDF namespaces.
 - Read-only removable USB disk and mounted partition discovery on Windows and Linux.
+- Non-destructive UEFI boot-file updater that revalidates the selected USB partition and preserves ISO/user data.
 - Only mounted FAT32 partitions on OS-identified USB devices are offered as boot-payload destinations.
 - After confirmation, BootPro extracts four files from the selected ISO (including UDF-only paths) to a content-addressed folder on FAT32:
   - ISO root: bootmgr
@@ -101,7 +102,7 @@ GitHub Actions builds Windows and Linux desktop packages, compiles GRUB UEFI/BIO
 
 QEMU results, when run manually, are not physical-hardware validation. No official Windows 10/11 installation ISO has yet been booted through the complete BootPro chain, and no physical USB/motherboard tests have been completed.
 
-A tag such as v0.1.0-preview.1 can trigger a **draft prerelease** only after all required build jobs pass. The preview artifacts are engineering outputs, not a finished multiboot USB installer. Do not use them to install Windows.
+A tag such as v0.1.0-preview.1 can trigger a **draft prerelease** only after all required build jobs pass. The preview artifacts are engineering outputs, not a finished multiboot USB installer. The current updater only replaces three UEFI boot files; it does not create/format a USB or update BIOS MBR. Do not use them to install Windows.
 
 See [preview release procedure](docs/release-preview.md).
 
