@@ -16,6 +16,7 @@ class UefiStageOneSourceTests(unittest.TestCase):
         config = (ROOT / "boot" / "uefi" / "grub.cfg").read_text(encoding="utf-8")
         self.assertIn('if [ "$grub_platform" = "efi" ]', config)
         self.assertIn("BOOTPRO_STAGE1_UEFI_OK", config)
+        self.assertIn("terminal_output console serial", config)
         forbidden = ("diskpart", "mkfs", "format", "parttool", "parted",
                      "fdisk", "sgdisk", "bcdboot", "convert", "clean")
         lowered = config.casefold()
