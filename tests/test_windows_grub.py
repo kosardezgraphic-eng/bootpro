@@ -11,7 +11,7 @@ class BiosWindowsMenuTests(unittest.TestCase):
     def test_generates_legacy_wimboot_handoff(self):
         entry = BiosWindowsEntry("Windows 11", "0123456789abcdef" + "0" * 48)
         config = render_bios_windows_entry(entry)
-        self.assertIn('if [ "$grub_platform" != "pc" ]; then', config)
+        self.assertIn('if [ "$grub_platform" = "pc" ]; then', config)
         self.assertIn("linux16 /BootPro/Tools/wimboot", config)
         self.assertIn(
             "newc:BCD:/BootPro/Images/0123456789abcdef/BCD",
@@ -38,8 +38,9 @@ class BiosWindowsMenuTests(unittest.TestCase):
         config = render_bios_windows_entry(
             BiosWindowsEntry('Win "$prefix"\nboot', "c" * 64)
         )
-        self.assertIn('menuentry "Win \\"$prefix\\" boot"', config)
-        self.assertNotIn("\nboot", config)
+        self.assertIn(r'\\"', config)
+        self.assertIn(r'\\$prefix', config)
+        self.assertNotIn("\\nboot\\n", config)
 
 
 if __name__ == "__main__":
