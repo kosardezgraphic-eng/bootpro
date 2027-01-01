@@ -236,8 +236,13 @@ def stage_windows_boot_payload(
             entries.append((iso_name, actual_path, output_name, size))
             total_bytes += size
 
+        # Account for the customized WIM size, not the stock ISO WIM size.
+        total_bytes = sum(
+            size for _iso_name, _actual_path, output_name, size in entries
+            if output_name != "boot.wim"
+        ) + custom_wim_size
         if total_bytes > _free_bytes(root):
-            raise OSError("Not enough free space on the selected boot partition")
+            raise OSError("Not enough free space on the selected FAT32 boot partition")
 
         target.mkdir(parents=True, exist_ok=False)
         staged: list[StagedBootFile] = []
