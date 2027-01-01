@@ -22,7 +22,11 @@ ISO_ROOT="$OUT/iso-root"
 mkdir -p "$ISO_ROOT/boot/grub"
 cp "$ROOT/boot/bios/grub.cfg" "$ISO_ROOT/boot/grub/grub.cfg"
 
-grub-mkrescue   --directory="$GRUB_PC_MODULE_DIR"   --output="$OUT/BootPro-BIOS-Stage2.iso"   "$ISO_ROOT"
+grub-mkrescue \\
+  --directory="$GRUB_PC_MODULE_DIR" \\
+  --modules="normal configfile echo test sleep halt reboot serial terminal part_msdos fat ntfs search search_fs_file linux16 cpio" \\
+  --output="$OUT/BootPro-BIOS-Stage2.iso" \\
+  "$ISO_ROOT"
 
 [[ -s "$OUT/BootPro-BIOS-Stage2.iso" ]] || {
   echo "ERROR: BIOS ISO was not created." >&2
