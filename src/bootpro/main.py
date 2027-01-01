@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QApplication, QFileDialog, QHBoxLayout, QLabel, QListWidget,
+    QApplication, QFileDialog, QComboBox, QHBoxLayout, QLabel, QListWidget,
     QMainWindow, QMessageBox, QPushButton, QVBoxLayout, QWidget,
 )
 
