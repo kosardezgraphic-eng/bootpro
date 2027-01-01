@@ -36,6 +36,7 @@ TEXT = {
         "copy_done": "کپی انجام شد: {}\\nSHA-256: {}",
         "copy_error": "کپی انجام نشد: {}",
         "copy_none": "ابتدا ISO و پارتیشن Ventoy را انتخاب کنید.",
+        "fat32_limit": "این فایل بیش از محدودیت ۴ گیگابایتی FAT32 است. از پارتیشن exFAT یا NTFS استفاده کنید.",
         "iso_label": "فایل ISO",
         "windows_media": "ساختار رسانه نصب ویندوز",
         "uefi_structure": "ساختار بوت UEFI x64",
@@ -74,6 +75,7 @@ TEXT = {
         "copy_done": "Copy complete: {}\\nSHA-256: {}",
         "copy_error": "Copy failed: {}",
         "copy_none": "Select an ISO and a Ventoy partition first.",
+        "fat32_limit": "This ISO exceeds FAT32's 4 GiB file-size limit. Use an exFAT or NTFS data partition.",
         "iso_label": "ISO file",
         "windows_media": "Windows installer structure",
         "uefi_structure": "UEFI x64 boot structure",
@@ -244,6 +246,18 @@ class BootProWindow(QMainWindow):
         destination = self.ventoy_box.currentData()
         if row < 0 or row >= len(self.iso_entries) or not destination:
             QMessageBox.information(self, self.t("title"), self.t("copy_none"))
+            return
+        selected_partition = next(
+            (part for part in self.ventoy_partitions
+             if str(part.mountpoint) == str(destination)),
+            None,
+        )
+        if (
+            selected_partition
+            and selected_partition.filesystem.casefold() in {"vfat", "fat", "fat32"}
+            and self.iso_entries[row].size_bytes >= 4 * 1024 ** 3
+        ):
+            QMessageBox.warning(self, self.t("copy_iso"), self.t("fat32_limit"))
             return
         answer = QMessageBox.question(
             self, self.t("copy_iso"), self.t("copy_confirm"),
