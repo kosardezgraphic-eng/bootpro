@@ -104,6 +104,8 @@ jobs:
         run: bash scripts/build-ipxe-uefi.sh
       - name: Test local FAT32 file loading through OVMF
         run: bash scripts/test-ipxe-uefi-local-file.sh
+      - name: Fetch and verify pinned wimboot release
+        run: bash scripts/fetch-wimboot.sh
       - name: Upload iPXE local-file test binary
         uses: actions/upload-artifact@v4
         with:
