@@ -19,6 +19,7 @@ Cross-platform multiboot USB project for Windows and Linux.
 
 - Bilingual PySide6 desktop shell.
 - Recursive ISO discovery.
+- Read-only Windows ISO structure inspection (BOOTMGR, BOOT/BCD, SOURCES/BOOT.WIM, x64 UEFI boot file and El Torito boot catalog), with optional SHA-256 reporting.
 - Read-only USB inventory on Windows and Linux.
 - GRUB menu reports whether it was started as UEFI or Legacy BIOS.
 - On UEFI, the GRUB menu exposes a firmware-settings action (`fwsetup`) where supported.
@@ -26,12 +27,12 @@ Cross-platform multiboot USB project for Windows and Linux.
 
 ## Not implemented yet
 
-- Real Windows ISO boot/chainloading. Generic GRUB loopback does not reliably boot arbitrary Windows installer ISOs. A dedicated, tested Windows boot backend is still required.
+- Real Windows ISO boot/chainloading. BootPro deliberately does not present a Windows ISO as bootable while the backend is missing. Generic GRUB loopback does not reliably boot arbitrary Windows installer ISOs. A dedicated, tested Windows boot backend is still required.
 - A true in-installer "return to BootPro and retry" integration.
 - USB partitioning, formatting, bootloader installation, or any disk-writing operation.
 - Secure Boot signing and physical-hardware validation.
 
-The Windows backend design gate, licensing constraints, non-destructive requirements and acceptance tests are documented in [docs/windows-boot-backend.md](docs/windows-boot-backend.md).
+The Windows backend design gate, licensing constraints, non-destructive requirements and acceptance tests are documented in [docs/windows-boot-backend.md](docs/windows-boot-backend.md). The ISO inspector is a structural preflight only; it is not a bootability guarantee.
 
 ## Safety
 
