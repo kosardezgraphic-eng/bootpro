@@ -112,6 +112,12 @@ jobs:
           name: BootPro-iPXE-UEFI-Local-File-Test
           path: build/ipxe/
           if-no-files-found: error
+      - name: Upload verified wimboot binary and source archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: BootPro-wimboot-2.9.0
+          path: build/boot/Tools/
+          if-no-files-found: error
 
   draft-release:
     if: startsWith(github.ref, 'refs/tags/v')
