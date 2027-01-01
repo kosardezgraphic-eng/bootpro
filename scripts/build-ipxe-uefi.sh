@@ -4,6 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WORK="${WORK_DIR:-$ROOT/build/deps}"
 OUT="${OUT_DIR:-$ROOT/build/ipxe}"
+USB_TOOLS="$ROOT/build/uefi/BootPro/Tools"
 IPXE_COMMIT="12798ec29aa8a64d8675c4378b99f5fe28447afb"
 IPXE_DIR="$WORK/ipxe"
 EMBED_SCRIPT="$ROOT/boot/uefi/ipxe-bootstrap.ipxe"
@@ -20,7 +21,7 @@ done
   exit 1
 }
 
-mkdir -p "$WORK" "$OUT"
+mkdir -p "$WORK" "$OUT" "$USB_TOOLS"
 if [[ ! -d "$IPXE_DIR/.git" ]]; then
   git clone --filter=blob:none https://github.com/ipxe/ipxe.git "$IPXE_DIR"
 fi
@@ -50,6 +51,7 @@ make -C "$IPXE_DIR/src" \
   }
 
 install -m 0644 "$IPXE_DIR/src/bin-x86_64-efi/snp.efi" "$OUT/BOOTX64.EFI"
+install -m 0644 "$IPXE_DIR/src/bin-x86_64-efi/snp.efi" "$USB_TOOLS/ipxe.efi"
 install -m 0644 "$IPXE_DIR/src/config/local/console.h" "$OUT/LOCAL-CONSOLE-CONFIG.h"
 git -C "$IPXE_DIR" archive --format=tar.gz --prefix="ipxe-2.0.0/" "$IPXE_COMMIT" > "$OUT/ipxe-2.0.0-source.tar.gz"
 printf '%s\n' \
@@ -60,3 +62,4 @@ printf '%s\n' \
   "The iPXE per-binary licence audit passed; see BUILD-LICENCE.txt." \
   > "$OUT/BUILD-INFO.txt"
 echo "Built iPXE UEFI SNP EFI application and passed its per-binary licence audit: $OUT/BOOTX64.EFI"
+echo "Installed USB-local iPXE loader: $USB_TOOLS/ipxe.efi"
