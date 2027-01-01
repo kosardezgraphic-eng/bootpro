@@ -29,6 +29,7 @@ class WindowsIsoReport:
     efi_boot_entry: bool
     bootmgr: bool
     boot_bcd: bool
+    boot_sdi: bool
     boot_wim: bool
     efi_bootx64: bool
     is_windows_installer: bool
@@ -186,6 +187,7 @@ def inspect_windows_iso(
 
         has_bootmgr = _find_path(handle, root_extent, root_size, "BOOTMGR")
         has_bcd = _find_path(handle, root_extent, root_size, "BOOT/BCD")
+        has_sdi = _find_path(handle, root_extent, root_size, "BOOT/BOOT.SDI")
         has_wim = _find_path(handle, root_extent, root_size, "SOURCES/BOOT.WIM")
         has_efi = _find_path(handle, root_extent, root_size, "EFI/BOOT/BOOTX64.EFI")
         catalog, bios_entry, efi_entry = _el_torito_entries(handle)
@@ -220,6 +222,7 @@ def inspect_windows_iso(
         efi_boot_entry=efi_entry,
         bootmgr=has_bootmgr,
         boot_bcd=has_bcd,
+        boot_sdi=has_sdi,
         boot_wim=has_wim,
         efi_bootx64=has_efi,
         is_windows_installer=windows,
