@@ -6,7 +6,7 @@ OUT="${1:-$ROOT/build/uefi}"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-for tool in qemu-system-x86_64 mkfs.vfat mcopy mmd timeout; do
+for tool in qemu-system-x86_64 mkfs.vfat mcopy mmd timeout grub-mkstandalone sed; do
   command -v "$tool" >/dev/null || {
     echo "ERROR: required test tool missing: $tool" >&2
     exit 1
@@ -40,13 +40,25 @@ done
   exit 1
 }
 
+# Build a test-only GRUB EFI binary with automatic menu selection. The
+# production menu remains interactive (timeout=-1); CI must not wait for input.
+GRUB_MODULE_DIR="${GRUB_MODULE_DIR:-/usr/lib/grub/x86_64-efi}"
+sed -e 's/^set default=0$/set default=1/' -e 's/^set timeout=-1$/set timeout=3/' \
+  "$ROOT/boot/uefi/grub.cfg" > "$WORK/grub-test.cfg"
+grub-mkstandalone \
+  --directory="$GRUB_MODULE_DIR" \
+  --format=x86_64-efi \
+  --output="$WORK/BOOTX64.EFI" \
+  --modules="normal configfile echo test sleep halt reboot serial terminal part_msdos fat ntfs udf iso9660 loopback search search_fs_file chain efifwsetup" \
+  "boot/grub/grub.cfg=$WORK/grub-test.cfg"
+
 ESP="$WORK/bootpro-esp.img"
 VARS="$WORK/OVMF_VARS.fd"
 SERIAL_LOG="$WORK/qemu-serial.log"
 truncate -s 96M "$ESP"
 mkfs.vfat "$ESP" >/dev/null
 mmd -i "$ESP" ::/EFI ::/EFI/BOOT ::/BootPro ::/BootPro/Tools
-mcopy -i "$ESP" "$OUT/EFI/BOOT/BOOTX64.EFI" ::/EFI/BOOT/BOOTX64.EFI
+mcopy -i "$ESP" "$WORK/BOOTX64.EFI" ::/EFI/BOOT/BOOTX64.EFI
 mcopy -i "$ESP" "$OUT/BootPro/Tools/ipxe.efi" ::/BootPro/Tools/ipxe.efi
 printf '%s\n' 'BOOTPRO_LOCAL_FILE_TEST_PAYLOAD' > "$WORK/local-test.txt"
 mcopy -i "$ESP" "$WORK/local-test.txt" ::/BootPro/local-test.txt
