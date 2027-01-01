@@ -10,7 +10,7 @@ Cross-platform multiboot USB project for Windows and Linux.
 2. Select Windows 11 from the BootPro boot menu.
 3. Boot Windows Setup using the firmware mode that matches the intended installation:
    - **GPT / UEFI:** the USB must itself have been started through its UEFI boot entry.
-   - **MBR / Legacy BIOS:** the USB must have been started through its Legacy/CSM boot entry.
+   - **MBR / Legacy BIOS:** the USB must have been started through its Legacy/CSM boot entry, where supported.
 4. If Windows Setup reports a firmware/partition-style mismatch, restart and boot the same USB through the appropriate firmware entry. No ISO replacement or USB reformat is required.
 
 **Important firmware limitation:** GRUB cannot change a machine from UEFI to Legacy BIOS, or vice versa. A menu choice can validate and explain the current mode, but it cannot transform it. On UEFI systems, the GRUB `fwsetup` entry can request entry to firmware settings when supported; the user may still need to change the boot configuration and select the USB again.
@@ -30,6 +30,8 @@ Cross-platform multiboot USB project for Windows and Linux.
 - A true in-installer "return to BootPro and retry" integration.
 - USB partitioning, formatting, bootloader installation, or any disk-writing operation.
 - Secure Boot signing and physical-hardware validation.
+
+The Windows backend design gate, licensing constraints, non-destructive requirements and acceptance tests are documented in [docs/windows-boot-backend.md](docs/windows-boot-backend.md).
 
 ## Safety
 
