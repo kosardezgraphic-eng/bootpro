@@ -81,3 +81,24 @@ See [UEFI stage 1 build and test instructions](docs/uefi-stage1.md). Secure Boot
 The independent Legacy BIOS path now has a GRUB2 BIOS validation build. CI builds an El Torito BIOS image and boots it with QEMU + SeaBIOS. This proves the BIOS GRUB path only; it is not yet a raw USB image with an installed MBR, and it does not boot Windows ISO files.
 
 See [Legacy BIOS stage 2 build and test instructions](docs/bios-stage2.md). The QEMU test uses only the generated ISO and a temporary log; it does not attach or write to host disks or USB devices.
+
+
+## Preview build artifacts and GitHub Releases
+
+Every successful CI run uploads separate artifacts for the Windows desktop manager, Linux desktop manager, UEFI x64 GRUB validation image, and Legacy BIOS GRUB validation ISO. These are engineering preview outputs, not a finished multiboot USB installer.
+
+### Create a draft preview release
+
+Push a version tag such as `v0.1.0-preview.1` after reviewing the workflow result. The release workflow waits for the Windows/Linux package jobs and both QEMU boot-validation jobs to pass, then creates a **draft prerelease** and attaches all four artifact groups. The release remains a draft for review; it is not marked as a stable release.
+
+### Important feature status
+
+- Desktop manager: ISO discovery and read-only Windows ISO inspection; existing Ventoy data-volume copy compatibility remains a separate optional workflow.
+- UEFI x64: standalone GRUB stage-one boot validation passed under QEMU + OVMF.
+- Legacy BIOS: GRUB stage-two El Torito ISO validation passed under QEMU + SeaBIOS.
+- Native BootPro Windows ISO boot through iPXE/wimboot: **not implemented**.
+- Final raw USB image, GPT/MBR selection flow, two-confirmation USB installer/updater: **not implemented**.
+- Secure Boot: **not supported in this preview**.
+- Physical USB and motherboard testing: **not performed**.
+
+Do not use these preview artifacts to install Windows. The boot-validation artifacts only verify that the respective GRUB menu starts; they do not start Windows Setup or create a final multiboot USB.
