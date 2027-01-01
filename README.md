@@ -75,3 +75,9 @@ GitHub Actions builds Windows and Linux desktop artifacts on pushes and tags. Th
 The independent UEFI boot path is being developed separately from the desktop manager. The current stage-one build recipe creates a standalone GRUB2 EFI application at `EFI/BOOT/BOOTX64.EFI` and validates its removable-media fallback path with QEMU + OVMF. It is not yet a Windows ISO boot implementation.
 
 See [UEFI stage 1 build and test instructions](docs/uefi-stage1.md). Secure Boot is not supported in this first-stage build and must be disabled for physical testing. Legacy BIOS support is a later stage. No target-disk or USB partition-writing code is part of this stage.
+
+## Legacy BIOS stage 2 (in development)
+
+The independent Legacy BIOS path now has a GRUB2 BIOS validation build. CI builds an El Torito BIOS image and boots it with QEMU + SeaBIOS. This proves the BIOS GRUB path only; it is not yet a raw USB image with an installed MBR, and it does not boot Windows ISO files.
+
+See [Legacy BIOS stage 2 build and test instructions](docs/bios-stage2.md). The QEMU test uses only the generated ISO and a temporary log; it does not attach or write to host disks or USB devices.
