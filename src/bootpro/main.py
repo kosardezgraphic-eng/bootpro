@@ -51,7 +51,7 @@ TEXT = {
         "disk": "فلش USB (فقط شناسایی)",
         "mode_info": (
             "حالت UEFI/GPT یا Legacy/MBR را Firmware سیستم تعیین می‌کند؛ BootPro فقط حالت فعلی را تشخیص می‌دهد. "
-            "اگر فلش از قبل Ventoy داشته باشد، ISO را بدون فرمت به آن کپی کنید؛ بوت را Ventoy انجام می‌دهد. برای ISO رسمی ویندوز، در صورت مشکل حالت عادی، کلید W را برای WIMBOOT بزنید."
+            "اگر فلش از قبل Ventoy داشته باشد، ISO را بدون فرمت به آن کپی کنید؛ بوت را Ventoy انجام می‌دهد. برای GPT ورودی UEFI فلش را انتخاب کنید؛ برای MBR فقط در صورت پشتیبانی، Legacy/CSM. برای ISO رسمی ویندوز در صورت مشکل حالت عادی، W را برای WIMBOOT بزنید."
         ),
         "count": "تعداد فایل‌های ISO: {}",
         "empty": "پوشه ISO را انتخاب کنید یا فلش را برای مشاهده فایل‌ها اسکن کنید.",
@@ -90,7 +90,7 @@ TEXT = {
         "disk": "USB device (read-only detection)",
         "mode_info": (
             "The system firmware determines UEFI/GPT or Legacy/MBR boot mode; BootPro only detects the active mode. "
-            "If the USB already has Ventoy installed, BootPro copies ISOs without formatting; Ventoy performs the boot. For an official Windows ISO, press W in Ventoy if you need its WIMBOOT fallback."
+            "If the USB already has Ventoy installed, BootPro copies ISOs without formatting; Ventoy performs the boot. Choose the USB's UEFI entry for GPT, or Legacy/CSM for MBR only where supported. For an official Windows ISO, press W in Ventoy for the WIMBOOT fallback if normal mode fails."
         ),
         "count": "ISO files: {}",
         "empty": "Choose an ISO folder or scan a USB device to list its files.",
