@@ -47,7 +47,7 @@ printf '%s\n' "BOOTPRO_LOCAL_FILE_PROBE" > "$WORK/probe.txt"
 cat > "$WORK/bootpro.ipxe" <<'EOF'
 #!ipxe
 echo BOOTPRO_IPXE_LOCAL_MENU_STARTED
-imgfetch --name probe file:///probe.txt probe || goto failed
+imgfetch --name probe file:/probe.txt probe || goto failed
 imgstat
 echo BOOTPRO_IPXE_LOCAL_FILE_OK
 sleep 1
