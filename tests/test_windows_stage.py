@@ -1,6 +1,9 @@
+from io import BytesIO
 import tempfile
 import unittest
 from pathlib import Path
+
+import pycdlib
 
 from bootpro.boot.windows_stage import (
     WindowsBootStageError,
@@ -11,59 +14,32 @@ from bootpro.boot.windows_stage import (
 SECTOR = 2048
 
 
-def record(name: bytes, extent: int, size: int, is_dir: bool) -> bytes:
-    pad = b"\x00" if len(name) % 2 == 0 else b""
-    length = 33 + len(name) + len(pad)
-    data = bytearray(length)
-    data[0] = length
-    data[2:6] = extent.to_bytes(4, "little")
-    data[10:14] = size.to_bytes(4, "little")
-    data[25] = 2 if is_dir else 0
-    data[32] = len(name)
-    data[33:33 + len(name)] = name
-    return bytes(data)
-
-
-def directory(extent: int, children) -> bytes:
-    raw = record(b"\x00", extent, SECTOR, True)
-    raw += record(b"\x01", extent, SECTOR, True)
-    for name, child_extent, child_size, is_dir in children:
-        raw += record(name.encode("ascii"), child_extent, child_size, is_dir)
-    return raw.ljust(SECTOR, b"\x00")
-
-
 def make_iso(path: Path) -> dict[str, bytes]:
-    sectors = [bytearray(SECTOR) for _ in range(40)]
-    pvd = sectors[16]
-    pvd[0:7] = b"\x01CD001\x01"
-    pvd[156:190] = record(b"\x00", 20, SECTOR, True)
-    sectors[20][:] = directory(20, [
-        ("BOOT", 21, SECTOR, True),
-        ("SOURCES", 22, SECTOR, True),
-        ("BOOTMGR;1", 25, 3, False),
-    ])
-    sectors[21][:] = directory(21, [
-        ("BCD;1", 26, 4, False),
-        ("BOOT.SDI;1", 27, 5, False),
-    ])
-    sectors[22][:] = directory(22, [
-        ("BOOT.WIM;1", 28, 6, False),
-    ])
-    contents = {
-        25: b"MGR",
-        26: b"BCD!",
-        27: b"SDI!!",
-        28: b"WIM!!!",
-    }
-    for lba, data in contents.items():
-        sectors[lba][:len(data)] = data
-    path.write_bytes(b"".join(sectors))
-    return {
+    iso = pycdlib.PyCdlib()
+    iso.new(iso_level=3, joliet=3, udf="2.60")
+    for iso_dir, udf_dir in (
+        ("/BOOT", "/boot"),
+        ("/SOURCES", "/sources"),
+    ):
+        iso.add_directory(iso_path=iso_dir, udf_path=udf_dir)
+    expected = {
         "bootmgr": b"MGR",
         "boot/bcd": b"BCD!",
         "boot/boot.sdi": b"SDI!!",
         "sources/boot.wim": b"WIM!!!",
     }
+    paths = (
+        ("/BOOTMGR.;1", "/bootmgr", "bootmgr"),
+        ("/BOOT/BCD;1", "/boot/BCD", "boot/bcd"),
+        ("/BOOT/BOOT.SDI;1", "/boot/boot.sdi", "boot/boot.sdi"),
+        ("/SOURCES/BOOT.WIM;1", "/sources/boot.wim", "sources/boot.wim"),
+    )
+    for iso_path, udf_path, key in paths:
+        data = expected[key]
+        iso.add_fp(BytesIO(data), len(data), iso_path=iso_path, udf_path=udf_path)
+    iso.write(str(path))
+    iso.close()
+    return expected
 
 
 class WindowsBootStageTests(unittest.TestCase):
