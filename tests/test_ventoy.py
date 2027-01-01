@@ -2,8 +2,10 @@ import hashlib
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch, Mock
+import json
 
-from bootpro.core.ventoy import copy_iso_without_overwrite
+from bootpro.core.ventoy import copy_iso_without_overwrite, list_ventoy_partitions
 
 
 class VentoyCopySafetyTests(unittest.TestCase):
@@ -27,6 +29,7 @@ class VentoyCopySafetyTests(unittest.TestCase):
             self.assertEqual(result.destination.name, "Windows 11 (1).iso")
             self.assertEqual(result.destination.read_bytes(), original)
             self.assertEqual(result.sha256, hashlib.sha256(original).hexdigest())
+            self.assertFalse(any("bootpro-partial" in item.name for item in usb_dir.iterdir()))
 
     def test_copy_creates_new_file_when_name_is_available(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -38,6 +41,31 @@ class VentoyCopySafetyTests(unittest.TestCase):
             result = copy_iso_without_overwrite(source, destination)
             self.assertEqual(result.destination.read_bytes(), source.read_bytes())
             self.assertEqual(result.destination.name, "source.iso")
+
+    def test_linux_discovery_is_read_only_and_filters_ventoy_label(self):
+        payload = {
+            "blockdevices": [{
+                "path": "/dev/sdb", "type": "disk", "rm": 1,
+                "children": [{
+                    "path": "/dev/sdb1", "type": "part", "size": 1234,
+                    "mountpoint": "/media/ventoy", "label": "Ventoy", "fstype": "exfat",
+                }, {
+                    "path": "/dev/sdb2", "type": "part", "size": 32,
+                    "mountpoint": "/media/efi", "label": "VTOYEFI", "fstype": "vfat",
+                }],
+            }]
+        }
+        completed = Mock(stdout=json.dumps(payload))
+        with patch("bootpro.core.ventoy.platform.system", return_value="Linux"), \
+             patch("bootpro.core.ventoy.shutil.which", return_value="/usr/bin/lsblk"), \
+             patch("bootpro.core.ventoy.subprocess.run", return_value=completed) as run:
+            found = list_ventoy_partitions()
+        self.assertEqual(len(found), 1)
+        self.assertEqual(found[0].disk_device, "/dev/sdb")
+        self.assertEqual(found[0].label, "Ventoy")
+        command = run.call_args.args[0]
+        self.assertEqual(command[0], "lsblk")
+        self.assertNotIn("format", " ".join(command).casefold())
 
     def test_rejects_non_iso_source(self):
         with tempfile.TemporaryDirectory() as temp:
