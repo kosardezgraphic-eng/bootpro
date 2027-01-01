@@ -4,16 +4,17 @@ Cross-platform multiboot USB project for Windows and Linux.
 
 > **Development status:** early foundation / preview. This branch provides a bilingual desktop shell, ISO discovery, read-only removable-device inventory and starter GRUB menu generation. It is not yet a production-ready multiboot USB builder.
 
-## Intended Windows installation flow
+## Windows ISO boot behavior and firmware mode
 
-1. Keep Windows ISO files on the BootPro data volume. The ISO files are not rewritten when choosing an installation mode.
-2. Select Windows 11 from the BootPro boot menu.
-3. Boot Windows Setup using the firmware mode that matches the intended installation:
-   - **GPT / UEFI:** the USB must itself have been started through its UEFI boot entry.
-   - **MBR / Legacy BIOS:** the USB must have been started through its Legacy/CSM boot entry, where supported.
-4. If Windows Setup reports a firmware/partition-style mismatch, restart and boot the same USB through the appropriate firmware entry. No ISO replacement or USB reformat is required.
+This preview does not boot Windows Setup from BootPro's own GRUB menu. The currently usable Windows installation route is the **existing Ventoy USB compatibility** described below; Ventoy supplies the actual ISO boot engine.
 
-**Important firmware limitation:** GRUB cannot change a machine from UEFI to Legacy BIOS, or vice versa. A menu choice can validate and explain the current mode, but it cannot transform it. On UEFI systems, the GRUB `fwsetup` entry can request entry to firmware settings when supported; the user may still need to change the boot configuration and select the USB again.
+The motherboard firmware determines the boot mode:
+- **UEFI / GPT:** start the USB through its UEFI boot entry. This is the supported Windows 11 installation path.
+- **Legacy / MBR:** start the USB through Legacy/CSM only where the hardware supports it. Legacy/MBR is not an officially supported Windows 11 installation configuration.
+
+If Windows Setup reports a firmware/partition-style mismatch, restart and choose the appropriate USB firmware entry where supported. BootPro will not convert, repartition, format, or erase the target disk.
+
+**Important:** GRUB cannot switch a machine from UEFI to Legacy BIOS, or vice versa. On UEFI systems, the GRUB `fwsetup` entry can request entry to firmware settings when supported; the user may still need to change the boot configuration and select the USB again.
 
 ## Existing Ventoy USB compatibility
 
