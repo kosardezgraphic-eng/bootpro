@@ -1,0 +1,173 @@
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (
+    QApplication, QFileDialog, QComboBox, QHBoxLayout, QLabel, QListWidget,
+    QMainWindow, QMessageBox, QPushButton, QVBoxLayout, QWidget,
+)
+
+from bootpro import __version__
+from bootpro.core.disks import list_removable_disks
+from bootpro.core.iso import scan_iso_files
+
+
+TEXT = {
+    "fa": {
+        "title": "مدیریت فلش چندبوتی BootPro",
+        "scan": "اسکن ISOها",
+        "folder": "انتخاب پوشه ISO",
+        "refresh": "بروزرسانی فلش‌ها",
+        "disk": "فلش USB",
+        "scheme": "نوع پارتیشن",
+        "mbr": "MBR — Legacy BIOS",
+        "gpt": "GPT — UEFI",
+        "mode": "زبان",
+        "count": "تعداد فایل‌های ISO: {}",
+        "empty": "پوشه ISO را انتخاب کنید یا فلش را برای مشاهده فایل‌ها اسکن کنید.",
+        "safe": "نسخه آزمایشی: شناسایی دیسک فقط‌خواندنی است؛ عملیات پارتیشن‌بندی و نصب بوت‌لودر هنوز فعال نیست.",
+        "no_disks": "فلش USB شناسایی نشد.",
+        "confirm": "این نسخه هنوز روی فلش چیزی نمی‌نویسد.",
+    },
+    "en": {
+        "title": "BootPro Multiboot USB Manager",
+        "scan": "Scan ISO files",
+        "folder": "Choose ISO folder",
+        "refresh": "Refresh USB devices",
+        "disk": "USB device",
+        "scheme": "Partition scheme",
+        "mbr": "MBR — Legacy BIOS",
+        "gpt": "GPT — UEFI",
+        "mode": "Language",
+        "count": "ISO files: {}",
+        "empty": "Choose an ISO folder or scan a USB device to list its files.",
+        "safe": "Preview build: disk detection is read-only; partitioning and bootloader installation are not enabled yet.",
+        "no_disks": "No USB devices detected.",
+        "confirm": "This preview does not write to USB devices.",
+    },
+}
+
+
+class BootProWindow(QMainWindow):
+    def __init__(self) -> None:
+        super().__init__()
+        self.language = "fa"
+        self.iso_root: Path | None = None
+        self.setMinimumSize(760, 520)
+
+        root = QWidget()
+        layout = QVBoxLayout(root)
+        header = QHBoxLayout()
+        self.heading = QLabel()
+        self.heading.setStyleSheet("font-size: 22px; font-weight: 700")
+        header.addWidget(self.heading)
+        header.addStretch()
+        self.language_box = QComboBox()
+        self.language_box.addItem("فارسی", "fa")
+        self.language_box.addItem("English", "en")
+        self.language_box.currentIndexChanged.connect(self.change_language)
+        header.addWidget(self.language_box)
+        layout.addLayout(header)
+
+        self.safe_label = QLabel()
+        self.safe_label.setWordWrap(True)
+        self.safe_label.setStyleSheet("padding: 10px; background: #fff3cd; color: #594300; border-radius: 6px")
+        layout.addWidget(self.safe_label)
+
+        self.disk_label = QLabel()
+        layout.addWidget(self.disk_label)
+        disk_row = QHBoxLayout()
+        self.disk_box = QComboBox()
+        disk_row.addWidget(self.disk_box, 1)
+        self.refresh_button = QPushButton()
+        self.refresh_button.clicked.connect(self.refresh_disks)
+        disk_row.addWidget(self.refresh_button)
+        layout.addLayout(disk_row)
+
+        self.scheme_label = QLabel()
+        layout.addWidget(self.scheme_label)
+        self.scheme_box = QComboBox()
+        disk_row2 = QHBoxLayout()
+        self.scheme_box.addItem("MBR — Legacy BIOS", "mbr")
+        self.scheme_box.addItem("GPT — UEFI", "gpt")
+        disk_row2.addWidget(self.scheme_box)
+        layout.addLayout(disk_row2)
+
+        actions = QHBoxLayout()
+        self.folder_button = QPushButton()
+        self.folder_button.clicked.connect(self.choose_folder)
+        self.scan_button = QPushButton()
+        self.scan_button.clicked.connect(self.scan_folder)
+        actions.addWidget(self.folder_button)
+        actions.addWidget(self.scan_button)
+        layout.addLayout(actions)
+
+        self.iso_list = QListWidget()
+        layout.addWidget(self.iso_list, 1)
+        self.count_label = QLabel()
+        layout.addWidget(self.count_label)
+        self.setCentralWidget(root)
+        self.apply_language()
+        self.refresh_disks()
+
+    def t(self, key: str) -> str:
+        return TEXT[self.language][key]
+
+    def apply_language(self) -> None:
+        self.setWindowTitle(self.t("title") + f"  v{__version__}")
+        self.heading.setText(self.t("title"))
+        self.safe_label.setText(self.t("safe"))
+        self.disk_label.setText(self.t("disk"))
+        self.scheme_label.setText(self.t("scheme"))
+        self.refresh_button.setText(self.t("refresh"))
+        self.folder_button.setText(self.t("folder"))
+        self.scan_button.setText(self.t("scan"))
+        self.count_label.setText(self.t("count").format(self.iso_list.count()))
+        self.iso_list.setLayoutDirection(Qt.LayoutDirection.RightToLeft if self.language == "fa" else Qt.LayoutDirection.LeftToRight)
+        if self.iso_list.count() == 0:
+            self.iso_list.setToolTip(self.t("empty"))
+
+    def change_language(self) -> None:
+        self.language = self.language_box.currentData()
+        self.apply_language()
+
+    def refresh_disks(self) -> None:
+        self.disk_box.clear()
+        try:
+            disks = list_removable_disks()
+            for disk in disks:
+                self.disk_box.addItem(f"{disk.device} — {disk.name} ({disk.size_gib:.1f} GiB)", disk.device)
+            if not disks:
+                self.disk_box.addItem(self.t("no_disks"), "")
+        except Exception as exc:
+            self.disk_box.addItem(f"Detection error: {exc}", "")
+    
+    def choose_folder(self) -> None:
+        folder = QFileDialog.getExistingDirectory(self, self.t("folder"))
+        if folder:
+            self.iso_root = Path(folder)
+            self.scan_folder()
+
+    def scan_folder(self) -> None:
+        if self.iso_root is None:
+            QMessageBox.information(self, self.t("title"), self.t("empty"))
+            return
+        entries = scan_iso_files(self.iso_root)
+        self.iso_list.clear()
+        for item in entries:
+            size_gib = item.size_bytes / (1024 ** 3)
+            self.iso_list.addItem(f"{item.relative_path}  ({size_gib:.2f} GiB)")
+        self.count_label.setText(self.t("count").format(len(entries)))
+
+
+def main() -> None:
+    app = QApplication(sys.argv)
+    window = BootProWindow()
+    window.show()
+    sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()
