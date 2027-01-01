@@ -85,6 +85,8 @@ See [Legacy BIOS stage 2 build and test instructions](docs/bios-stage2.md). The 
 
 ## Preview build artifacts and GitHub Releases
 
+See [preview release procedure and feature limitations](docs/release-preview.md).
+
 Every successful CI run uploads separate artifacts for the Windows desktop manager, Linux desktop manager, UEFI x64 GRUB validation image, and Legacy BIOS GRUB validation ISO. These are engineering preview outputs, not a finished multiboot USB installer.
 
 ### Create a draft preview release
