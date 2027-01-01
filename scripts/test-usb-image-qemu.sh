@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "\${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WORK="$(mktemp -d)"
 IMAGE="$WORK/bootpro-usb-smoke.img"
 MOUNT="$WORK/boot"
@@ -55,8 +55,8 @@ LOOP="$(losetup --find --show --partscan "$IMAGE")"
   exit 1
 }
 udevadm settle
-P1="\${LOOP}p1"
-P2="\${LOOP}p2"
+P1="${LOOP}p1"
+P2="${LOOP}p2"
 [[ -b "$P1" && -b "$P2" ]] || {
   echo "ERROR: loop partition devices were not created." >&2
   exit 1
