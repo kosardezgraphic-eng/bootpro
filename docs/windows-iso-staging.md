@@ -22,7 +22,8 @@ NTFS:/
 ```
 
 The staging implementation reads ISO-9660 directory records directly and
-copies these files:
+copies these files. It also writes a per-ISO metadata file and refreshes the
+BootPro-generated local iPXE and Legacy BIOS menu files:
 
 - `/bootmgr` → `bootmgr`
 - `/boot/BCD` → `BCD`
@@ -33,7 +34,9 @@ The four flat names are the input convention documented by iPXE wimboot.
 The content-addressed directory prevents two different ISO images from
 silently replacing each other's boot payload. Existing payload folders are
 never overwritten. Each extracted file is hashed while copying, written via
-a temporary file, and atomically renamed after the write completes.
+a temporary file, and atomically renamed after the write completes. Generated
+menu files are updated only when they contain BootPro's generated-file marker;
+existing user-authored files are refused.
 
 ## Safety boundary
 
@@ -50,10 +53,12 @@ or prove that the extracted payload boots.
 
 ## Boot chain still to implement and validate
 
-The next stage must build and bundle a locally bootable iPXE binary for both
-Legacy BIOS and x86_64 UEFI, plus a compatible wimboot binary. It must then
-load the four staged files from the local FAT32 filesystem into wimboot's
-virtual filesystem. Network boot is not used.
+The BIOS and UEFI menu generators are now present. The next stage must place
+the pinned iPXE EFI binary and verified wimboot binary under
+`BootPro/Tools/`, then test the complete handoff using a real Windows boot.wim.
+The UEFI iPXE build is pinned to source commit
+`12798ec29aa8a64d8675c4378b99f5fe28447afb`; wimboot v2.9.0 is fetched only after
+its SHA-256 is checked. Network boot is not used.
 
 The iPXE documentation describes the wimboot input names and its UEFI
 behaviour, including automatic extraction of `bootmgfw.efi` from the supplied
