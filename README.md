@@ -15,6 +15,12 @@ Cross-platform multiboot USB project for Windows and Linux.
 
 **Important firmware limitation:** GRUB cannot change a machine from UEFI to Legacy BIOS, or vice versa. A menu choice can validate and explain the current mode, but it cannot transform it. On UEFI systems, the GRUB `fwsetup` entry can request entry to firmware settings when supported; the user may still need to change the boot configuration and select the USB again.
 
+## Existing Ventoy USB compatibility
+
+If a USB already has Ventoy installed and its data partition is mounted, BootPro can detect the existing `Ventoy` data volume and copy selected ISO files to it. Copying requires an explicit confirmation, never overwrites an existing file (a numbered filename is chosen instead), verifies the copied bytes with SHA-256, and uses a temporary non-ISO filename until the copy is complete. It does not install, update, or bundle Ventoy and does not format or repartition the USB. The actual boot menu and Windows ISO boot in this compatibility mode are provided by the already-installed Ventoy runtime.
+
+BootPro does not currently prepare a new bootable USB from a blank drive. That would require a separately designed and explicitly authorized installation flow; this project does not silently initialize or erase drives.
+
 ## Current implementation status
 
 - Bilingual PySide6 desktop shell.
@@ -29,7 +35,7 @@ Cross-platform multiboot USB project for Windows and Linux.
 
 - Real Windows ISO boot/chainloading. BootPro deliberately does not present a Windows ISO as bootable while the backend is missing. Generic GRUB loopback does not reliably boot arbitrary Windows installer ISOs. A dedicated, tested Windows boot backend is still required.
 - A true in-installer "return to BootPro and retry" integration.
-- USB partitioning, formatting, bootloader installation, or any disk-writing operation.
+- Installing Ventoy or another bootloader onto a blank USB; the existing-Ventoy compatibility path only copies ISO files after confirmation.
 - Secure Boot signing and physical-hardware validation.
 
 The Windows backend design gate, licensing constraints, non-destructive requirements and acceptance tests are documented in [docs/windows-boot-backend.md](docs/windows-boot-backend.md). The ISO inspector is a structural preflight only; it is not a bootability guarantee.
