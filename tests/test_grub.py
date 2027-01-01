@@ -16,12 +16,19 @@ class GrubMenuSafetyTests(unittest.TestCase):
         forbidden = ("parttool", "mkfs", "format", "diskpart", "convert", "clean")
         self.assertFalse(any(token in config for token in forbidden))
 
-    def test_iso_menu_paths_are_quoted(self):
+    def test_windows_iso_is_not_misrepresented_as_bootable(self):
         config = render_grub_menu([
             GrubMenuItem(title="Windows 11", relative_path="ISO/Windows 11.iso")
         ])
-        self.assertIn('set isofile="/ISO/Windows 11.iso"', config)
-        self.assertIn('menuentry "Windows 11"', config)
+        self.assertIn("Windows Setup boot backend is not installed", config)
+        self.assertNotIn("loopback loop $isofile", config)
+
+    def test_non_windows_iso_menu_paths_are_quoted(self):
+        config = render_grub_menu([
+            GrubMenuItem(title="Ubuntu", relative_path="ISO/Linux Distro.iso")
+        ])
+        self.assertIn('set isofile="/ISO/Linux Distro.iso"', config)
+        self.assertIn('menuentry "Ubuntu"', config)
 
 
 if __name__ == "__main__":
