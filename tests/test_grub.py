@@ -30,6 +30,13 @@ class GrubMenuSafetyTests(unittest.TestCase):
         self.assertIn('set isofile="/ISO/Linux Distro.iso"', config)
         self.assertIn('menuentry "Ubuntu"', config)
 
+    def test_grub_menu_escapes_variable_expansion_and_control_chars(self):
+        config = render_grub_menu([
+            GrubMenuItem(title="Linux $prefix\\nEdition", relative_path="ISO/$prefix.iso")
+        ])
+        self.assertIn('menuentry "Linux \\$prefix Edition"', config)
+        self.assertIn('set isofile="/ISO/\\$prefix.iso"', config)
+
 
 if __name__ == "__main__":
     unittest.main()
