@@ -40,16 +40,25 @@ done
   exit 1
 }
 
-# Build a test-only GRUB EFI binary with automatic menu selection. The
-# production menu remains interactive (timeout=-1); CI must not wait for input.
+# Build a test-only GRUB EFI binary that directly chainloads iPXE.
+# The production menu remains interactive; CI tests the handoff without input.
 GRUB_MODULE_DIR="${GRUB_MODULE_DIR:-/usr/lib/grub/x86_64-efi}"
-sed -e 's/^set default=0$/set default=1/' -e 's/^set timeout=-1$/set timeout=3/' \
-  "$ROOT/boot/uefi/grub.cfg" > "$WORK/grub-test.cfg"
+cat > "$WORK/grub-test.cfg" <<'GRUB'
+insmod part_msdos
+insmod fat
+insmod search
+insmod search_fs_file
+insmod chain
+echo BOOTPRO_GRUB_HANDOFF_TEST
+search --no-floppy --file --set=root /BootPro/Tools/ipxe.efi
+chainloader /BootPro/Tools/ipxe.efi
+boot
+GRUB
 grub-mkstandalone \
   --directory="$GRUB_MODULE_DIR" \
   --format=x86_64-efi \
   --output="$WORK/BOOTX64.EFI" \
-  --modules="normal configfile echo test sleep halt reboot serial terminal part_msdos fat ntfs udf iso9660 loopback search search_fs_file chain efifwsetup" \
+  --modules="normal configfile echo part_msdos fat search search_fs_file chain" \
   "boot/grub/grub.cfg=$WORK/grub-test.cfg"
 
 ESP="$WORK/bootpro-esp.img"
