@@ -29,9 +29,9 @@ The tag-triggered workflow waits for application packaging, UEFI/GRUB compilatio
 
 ## Validation boundary
 
-- CI compiles UEFI and BIOS GRUB payloads and runs source-level tests.
+- CI compiles UEFI and BIOS GRUB payloads, runs source-level tests, and boots disposable GRUB-only images under OVMF and SeaBIOS.
 - CI builds pinned iPXE, runs its per-binary license audit, verifies the wimboot release checksum, and assembles the UEFI/BIOS boot component directory layouts.
-- QEMU tests with official Windows 10/11 ISOs have not yet passed and remain a release gate. CI does not claim Windows Setup boot success.
+- QEMU smoke tests only prove that GRUB starts in OVMF/SeaBIOS; they do not contain official Windows 10/11 ISOs and do not prove Windows Setup boot. Official ISO end-to-end tests remain a release gate.
 - CI does not prove that Windows Setup boots.
 - CI does not write to physical USB devices or internal disks.
 - No physical motherboard/USB acceptance test is represented by CI results.
