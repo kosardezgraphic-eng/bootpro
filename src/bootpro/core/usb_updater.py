@@ -12,7 +12,7 @@ import hashlib
 import os
 import shutil
 
-from .disks import BootPartition
+from .disks import BootPartition, list_removable_partitions
 
 
 class UsbUpdateError(ValueError):
@@ -78,6 +78,22 @@ def update_usb_boot_components(
     root = Path(partition.mountpoint).resolve(strict=True)
     if not root.is_dir():
         raise UsbUpdateError("The selected USB partition is not mounted")
+
+    # Re-enumerate immediately before any write so a stale mountpoint or
+    # swapped device cannot silently redirect the update to another volume.
+    current_partitions = list_removable_partitions()
+    still_selected = any(
+        current.disk_device == partition.disk_device
+        and current.device == partition.device
+        and Path(current.mountpoint).resolve(strict=True) == root
+        and current.filesystem.casefold() in {"vfat", "fat", "fat32"}
+        and current.size_bytes == partition.size_bytes
+        for current in current_partitions
+    )
+    if not still_selected:
+        raise UsbUpdateError(
+            "The selected USB partition is no longer present with the same identity; refresh the USB list"
+        )
     source_root = Path(artifact_root).expanduser().resolve(strict=True)
     if not source_root.is_dir():
         raise UsbUpdateError("The selected update package is not a directory")
