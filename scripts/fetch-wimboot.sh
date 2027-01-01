@@ -11,7 +11,7 @@ WIMBOOT_COMMIT="e5875648bd52a3b915ae54933d9adf8ac763baca"
 BINARY_SHA256="5f067ccdc4d084d5bf77b6c853bd0f8402dfc2b4cd1b103d358993ae97fae8e3"
 
 mkdir -p "$OUT" "$WORK" "$UEFI_TOOLS" "$BIOS_TOOLS"
-for tool in curl sha256sum git; do
+for tool in curl sha256sum tar; do
   command -v "$tool" >/dev/null || {
     echo "ERROR: required tool missing: $tool" >&2
     exit 1
@@ -29,20 +29,12 @@ install -m 0644 "$WORK/wimboot" "$OUT/wimboot"
 install -m 0644 "$WORK/wimboot" "$UEFI_TOOLS/wimboot"
 install -m 0644 "$WORK/wimboot" "$BIOS_TOOLS/wimboot"
 
-SOURCE_DIR="$WORK/wimboot-source"
-if [[ ! -d "$SOURCE_DIR/.git" ]]; then
-  git clone --filter=blob:none https://github.com/ipxe/wimboot.git "$SOURCE_DIR"
-fi
-git -C "$SOURCE_DIR" fetch --depth 1 origin "$WIMBOOT_COMMIT"
-git -C "$SOURCE_DIR" checkout --detach "$WIMBOOT_COMMIT"
-ACTUAL_COMMIT="$(git -C "$SOURCE_DIR" rev-parse HEAD)"
-[[ "$ACTUAL_COMMIT" == "$WIMBOOT_COMMIT" ]] || {
-  echo "ERROR: wimboot source commit mismatch." >&2
-  exit 1
-}
-git -C "$SOURCE_DIR" archive --format=tar.gz \
-  --prefix="wimboot-2.9.0/" "$WIMBOOT_COMMIT" \
-  > "$OUT/wimboot-2.9.0-source.tar.gz"
+SOURCE_ARCHIVE="$WORK/wimboot-$WIMBOOT_COMMIT.tar.gz"
+curl --fail --location --retry 3 --connect-timeout 20 --max-time 180 \
+  "https://github.com/ipxe/wimboot/archive/$WIMBOOT_COMMIT.tar.gz" \
+  --output "$SOURCE_ARCHIVE"
+tar -tzf "$SOURCE_ARCHIVE" >/dev/null
+cp "$SOURCE_ARCHIVE" "$OUT/wimboot-2.9.0-source.tar.gz"
 
 printf '%s\n' \
   "wimboot release: $VERSION" \
