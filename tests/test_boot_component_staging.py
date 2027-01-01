@@ -20,11 +20,14 @@ class BootComponentStagingTests(unittest.TestCase):
         self.assertIn('"$USB_TOOLS/ipxe.efi"', build)
         self.assertIn("/BootPro/Tools/ipxe.efi", grub)
 
-    def test_verified_wimboot_is_staged_for_both_firmware_paths(self):
+    def test_pinned_wimboot_source_is_built_and_staged_for_both_firmware_paths(self):
         script = (ROOT / "scripts/fetch-wimboot.sh").read_text(encoding="utf-8")
         self.assertIn('"$UEFI_TOOLS/wimboot"', script)
         self.assertIn('"$BIOS_TOOLS/wimboot"', script)
-        self.assertIn("sha256sum --check --status", script)
+        self.assertIn("WIMBOOT_COMMIT=", script)
+        self.assertIn("codeload.github.com/ipxe/wimboot/tar.gz/$WIMBOOT_COMMIT", script)
+        self.assertIn("make -j2 -C \"$SOURCE_DIR/src\" wimboot.x86_64.efi", script)
+        self.assertIn("binary sha256: $BINARY_SHA256", script)
 
     def test_uefi_qemu_script_checks_grub_to_ipxe_local_file_handoff(self):
         script = (ROOT / "scripts/test-uefi-ipxe-qemu.sh").read_text(encoding="utf-8")
