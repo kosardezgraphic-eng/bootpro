@@ -293,6 +293,7 @@ class BootProWindow(QMainWindow):
             f"{self.t('uefi_structure')}: {yes if report.uefi_x64_ready else no}",
             f"{self.t('bios_structure')}: {yes if report.legacy_bios_ready else no}",
             f"{self.t('bcd')}: {yes if report.boot_bcd else no}",
+            f"{self.t('boot_sdi')}: {yes if report.boot_sdi else no}",
             f"{self.t('boot_wim')}: {yes if report.boot_wim else no}",
             f"{self.t('sha256')}: {report.sha256}",
             "",
