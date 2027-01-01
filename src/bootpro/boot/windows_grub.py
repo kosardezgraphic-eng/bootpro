@@ -50,6 +50,7 @@ def render_bios_windows_menu(entries: list[BiosWindowsEntry]) -> str:
     if not entries:
         raise ValueError("At least one staged Windows payload is required")
     lines = [
+        "# BOOTPRO_GENERATED_V1",
         "set timeout=-1",
         "set default=0",
         "insmod part_msdos",
