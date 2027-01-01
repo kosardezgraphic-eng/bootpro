@@ -13,6 +13,9 @@ from bootpro import __version__
 from bootpro.core.disks import list_removable_disks
 from bootpro.core.iso import IsoEntry, scan_iso_files
 from bootpro.boot.windows_iso import IsoInspectionError, inspect_windows_iso
+from bootpro.core.ventoy import (
+    VentoyPartition, copy_iso_without_overwrite, list_ventoy_partitions,
+)
 
 
 TEXT = {
@@ -25,6 +28,14 @@ TEXT = {
         "inspect_result": "نتیجه بررسی فقط‌خواندنی ISO",
         "yes": "بله",
         "no": "خیر",
+        "ventoy_label": "پارتیشن داده Ventoy (فقط کپی فایل)",
+        "refresh_ventoy": "بروزرسانی پارتیشن‌ها",
+        "copy_iso": "کپی ISO انتخاب‌شده به Ventoy",
+        "no_ventoy": "پارتیشن داده Ventoy نصب‌شده و متصل پیدا نشد.",
+        "copy_confirm": "فایل ISO بدون فرمت یا پاک‌کردن اطلاعات به این پارتیشن کپی می‌شود. ادامه می‌دهید؟",
+        "copy_done": "کپی انجام شد: {}\\nSHA-256: {}",
+        "copy_error": "کپی انجام نشد: {}",
+        "copy_none": "ابتدا ISO و پارتیشن Ventoy را انتخاب کنید.",
         "iso_label": "فایل ISO",
         "windows_media": "ساختار رسانه نصب ویندوز",
         "uefi_structure": "ساختار بوت UEFI x64",
@@ -55,6 +66,14 @@ TEXT = {
         "inspect_result": "Read-only ISO inspection result",
         "yes": "Yes",
         "no": "No",
+        "ventoy_label": "Ventoy data partition (file copy only)",
+        "refresh_ventoy": "Refresh volumes",
+        "copy_iso": "Copy selected ISO to Ventoy",
+        "no_ventoy": "No mounted existing Ventoy data partition was found.",
+        "copy_confirm": "The ISO will be copied to this partition without formatting or deleting existing data. Continue?",
+        "copy_done": "Copy complete: {}\\nSHA-256: {}",
+        "copy_error": "Copy failed: {}",
+        "copy_none": "Select an ISO and a Ventoy partition first.",
         "iso_label": "ISO file",
         "windows_media": "Windows installer structure",
         "uefi_structure": "UEFI x64 boot structure",
@@ -85,6 +104,7 @@ class BootProWindow(QMainWindow):
         self.language = "fa"
         self.iso_root: Path | None = None
         self.iso_entries: list[IsoEntry] = []
+        self.ventoy_partitions: list[VentoyPartition] = []
         self.setMinimumSize(760, 520)
 
         root = QWidget()
@@ -118,6 +138,19 @@ class BootProWindow(QMainWindow):
         disk_row.addWidget(self.refresh_button)
         layout.addLayout(disk_row)
 
+        self.ventoy_label = QLabel()
+        layout.addWidget(self.ventoy_label)
+        ventoy_row = QHBoxLayout()
+        self.ventoy_box = QComboBox()
+        ventoy_row.addWidget(self.ventoy_box, 1)
+        self.refresh_ventoy_button = QPushButton()
+        self.refresh_ventoy_button.clicked.connect(self.refresh_ventoy)
+        ventoy_row.addWidget(self.refresh_ventoy_button)
+        self.copy_iso_button = QPushButton()
+        self.copy_iso_button.clicked.connect(self.copy_selected_iso)
+        ventoy_row.addWidget(self.copy_iso_button)
+        layout.addLayout(ventoy_row)
+
         self.mode_info_label = QLabel()
         self.mode_info_label.setWordWrap(True)
         self.mode_info_label.setStyleSheet(
@@ -144,6 +177,7 @@ class BootProWindow(QMainWindow):
         self.setCentralWidget(root)
         self.apply_language()
         self.refresh_disks()
+        self.refresh_ventoy()
 
     def t(self, key: str) -> str:
         return TEXT[self.language][key]
@@ -155,6 +189,9 @@ class BootProWindow(QMainWindow):
         self.disk_label.setText(self.t("disk"))
         self.mode_info_label.setText(self.t("mode_info"))
         self.refresh_button.setText(self.t("refresh"))
+        self.ventoy_label.setText(self.t("ventoy_label"))
+        self.refresh_ventoy_button.setText(self.t("refresh_ventoy"))
+        self.copy_iso_button.setText(self.t("copy_iso"))
         self.folder_button.setText(self.t("folder"))
         self.scan_button.setText(self.t("scan"))
         self.inspect_button.setText(self.t("inspect"))
@@ -185,6 +222,47 @@ class BootProWindow(QMainWindow):
                 self.disk_box.addItem(self.t("no_disks"), "")
         except Exception as exc:
             self.disk_box.addItem(f"Detection error: {exc}", "")
+
+    def refresh_ventoy(self) -> None:
+        self.ventoy_box.clear()
+        self.ventoy_partitions = []
+        try:
+            self.ventoy_partitions = list_ventoy_partitions()
+            for partition in self.ventoy_partitions:
+                label = partition.label or "Ventoy"
+                self.ventoy_box.addItem(
+                    f"{partition.mountpoint} — {label} ({partition.filesystem})",
+                    str(partition.mountpoint),
+                )
+            if not self.ventoy_partitions:
+                self.ventoy_box.addItem(self.t("no_ventoy"), "")
+        except Exception as exc:
+            self.ventoy_box.addItem(f"Detection error: {exc}", "")
+
+    def copy_selected_iso(self) -> None:
+        row = self.iso_list.currentRow()
+        destination = self.ventoy_box.currentData()
+        if row < 0 or row >= len(self.iso_entries) or not destination:
+            QMessageBox.information(self, self.t("title"), self.t("copy_none"))
+            return
+        answer = QMessageBox.question(
+            self, self.t("copy_iso"), self.t("copy_confirm"),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            result = copy_iso_without_overwrite(self.iso_entries[row].path, destination)
+        except Exception as exc:
+            QMessageBox.warning(
+                self, self.t("copy_iso"), self.t("copy_error").format(exc)
+            )
+            return
+        QMessageBox.information(
+            self, self.t("copy_iso"),
+            self.t("copy_done").format(result.destination, result.sha256),
+        )
 
     def choose_folder(self) -> None:
         folder = QFileDialog.getExistingDirectory(self, self.t("folder"))
