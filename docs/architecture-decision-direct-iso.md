@@ -49,12 +49,11 @@ References:
 
 ## Important UDF distinction
 
-The desktop ISO parser currently reads ISO-9660 primary volume descriptors.
-That is a real parser limitation, but it does not prove that every official
-Windows ISO lacks an ISO-9660 bridge. Hybrid Windows media may expose both
-ISO-9660 and UDF structures. The parser must be tested against the exact
-official Windows 10 and Windows 11 images before declaring them unsupported.
-GRUB's UDF module does not automatically add UDF support to the Python parser.
+The desktop ISO parser now uses PyCdlib to enumerate ISO-9660, Joliet, and UDF
+namespaces, preferring UDF when present. This addresses the parser's earlier
+ISO-9660-only limitation. The new synthetic hybrid-UDF tests still do not
+replace validation against the exact official Windows 10 and Windows 11 ISOs.
+GRUB's UDF module and the desktop PyCdlib parser are separate implementations.
 
 ## Validation boundary
 
