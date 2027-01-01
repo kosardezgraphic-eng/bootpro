@@ -29,8 +29,8 @@ TEXT = {
         "refresh": "بروزرسانی فلش‌ها",
         "disk": "فلش USB (فقط شناسایی)",
         "mode_info": (
-            "انتخاب GPT یا MBR مربوط به حالت بوت نصب ویندوز است، نه پارتیشن‌بندی فلش. "
-            "این انتخاب در منوی بوت BootPro انجام می‌شود. این نسخه هنوز بوت واقعی ISO ویندوز را پیاده‌سازی نکرده است."
+            "حالت UEFI/GPT یا Legacy/MBR را Firmware سیستم تعیین می‌کند؛ BootPro فقط حالت فعلی را تشخیص می‌دهد. "
+            "این نسخه ISO ویندوز را بررسی می‌کند، اما هنوز موتور واقعی بوت Windows Setup را ندارد."
         ),
         "count": "تعداد فایل‌های ISO: {}",
         "empty": "پوشه ISO را انتخاب کنید یا فلش را برای مشاهده فایل‌ها اسکن کنید.",
@@ -50,8 +50,8 @@ TEXT = {
         "refresh": "Refresh USB devices",
         "disk": "USB device (read-only detection)",
         "mode_info": (
-            "GPT/MBR selection describes the Windows installer boot mode, not the USB partitioning. "
-            "It belongs in the BootPro boot menu. Real Windows ISO boot is not implemented in this preview."
+            "The system firmware determines UEFI/GPT or Legacy/MBR boot mode; BootPro only detects the active mode. "
+            "This preview can inspect Windows ISO files but does not yet boot Windows Setup."
         ),
         "count": "ISO files: {}",
         "empty": "Choose an ISO folder or scan a USB device to list its files.",
