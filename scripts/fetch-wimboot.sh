@@ -8,35 +8,45 @@ BIOS_TOOLS="$ROOT/build/bios/BootPro/Tools"
 WORK="${WORK_DIR:-$ROOT/build/deps}"
 VERSION="v2.9.0"
 WIMBOOT_COMMIT="e5875648bd52a3b915ae54933d9adf8ac763baca"
-BINARY_SHA256="5f067ccdc4d084d5bf77b6c853bd0f8402dfc2b4cd1b103d358993ae97fae8e3"
 
 mkdir -p "$OUT" "$WORK" "$UEFI_TOOLS" "$BIOS_TOOLS"
-for tool in curl sha256sum tar; do
+for tool in curl sha256sum tar make gcc ld; do
   command -v "$tool" >/dev/null || {
     echo "ERROR: required tool missing: $tool" >&2
     exit 1
   }
 done
 
-# Fetch the exact release binary from the pinned source commit. GitHub's
-# browser-download endpoint can return HTTP 403 to CI runners; the raw file
-# in the release commit is the same published binary and is hash-verified below.
-curl --fail --location --retry 3 --connect-timeout 20 --max-time 180 \
-  "https://raw.githubusercontent.com/ipxe/wimboot/$WIMBOOT_COMMIT/src/wimboot.x86_64" \
-  --output "$WORK/wimboot"
-printf '%s  %s\n' "$BINARY_SHA256" "$WORK/wimboot" | sha256sum --check --status || {
-  echo "ERROR: wimboot SHA-256 mismatch; refusing to install the binary." >&2
-  exit 1
-}
-install -m 0644 "$WORK/wimboot" "$OUT/wimboot"
-install -m 0644 "$WORK/wimboot" "$UEFI_TOOLS/wimboot"
-install -m 0644 "$WORK/wimboot" "$BIOS_TOOLS/wimboot"
-
+# Build from the pinned upstream source instead of relying on the GitHub
+# release-asset redirect, which may return HTTP 403 to CI. Secure Boot is
+# intentionally disabled for BootPro v1, so the resulting EFI image remains
+# unsigned. The source commit is pinned and included with the output.
 SOURCE_ARCHIVE="$WORK/wimboot-$WIMBOOT_COMMIT.tar.gz"
+SOURCE_DIR="$WORK/wimboot-$WIMBOOT_COMMIT"
 curl --fail --location --retry 3 --connect-timeout 20 --max-time 180 \
   "https://codeload.github.com/ipxe/wimboot/tar.gz/$WIMBOOT_COMMIT" \
   --output "$SOURCE_ARCHIVE"
 tar -tzf "$SOURCE_ARCHIVE" >/dev/null
+tar -xzf "$SOURCE_ARCHIVE" -C "$WORK"
+[[ -s "$SOURCE_DIR/src/Makefile" ]] || {
+  echo "ERROR: pinned wimboot source archive has an unexpected layout." >&2
+  exit 1
+}
+make -j2 -C "$SOURCE_DIR/src" wimboot.x86_64.efi
+install -m 0644 "$SOURCE_DIR/src/wimboot.x86_64.efi" "$WORK/wimboot"
+[[ "$(od -An -tx1 -N2 "$WORK/wimboot" | tr -d ' \n')" == "4d5a" ]] || {
+  echo "ERROR: built wimboot image is not a PE/COFF executable." >&2
+  exit 1
+}
+[[ "$(wc -c < "$WORK/wimboot")" -gt 4096 ]] || {
+  echo "ERROR: built wimboot image is unexpectedly small." >&2
+  exit 1
+}
+BINARY_SHA256="$(sha256sum "$WORK/wimboot" | cut -d ' ' -f 1)"
+install -m 0644 "$WORK/wimboot" "$OUT/wimboot"
+install -m 0644 "$WORK/wimboot" "$UEFI_TOOLS/wimboot"
+install -m 0644 "$WORK/wimboot" "$BIOS_TOOLS/wimboot"
+
 cp "$SOURCE_ARCHIVE" "$OUT/wimboot-2.9.0-source.tar.gz"
 
 printf '%s\n' \
