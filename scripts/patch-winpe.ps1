@@ -17,6 +17,8 @@ $source=(Resolve-Path -LiteralPath $SourceBootWim).Path
 $ocRoot=(Resolve-Path -LiteralPath $WinPEOcRoot).Path
 $startup=(Resolve-Path -LiteralPath $StartupScript).Path
 $output=[IO.Path]::GetFullPath($OutputBootWim)
+$outputParent=Split-Path -Parent $output
+if (-not (Test-Path -LiteralPath $outputParent -PathType Container)) { New-Item -ItemType Directory -Path $outputParent -Force | Out-Null }
 if ($source -eq $output) { throw 'OutputBootWim must be separate; source boot.wim is never modified.' }
 if (Test-Path -LiteralPath $output) { throw "Output exists; refusing to overwrite: $output" }
 $required=@('WinPE-WMI','WinPE-NetFX','WinPE-Scripting','WinPE-PowerShell','WinPE-StorageWMI')
