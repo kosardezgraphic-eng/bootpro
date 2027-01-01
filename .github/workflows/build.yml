@@ -38,6 +38,14 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Package application
         run: pyinstaller --noconfirm --clean --windowed --name BootPro src/bootpro/main.py
+      - name: Include PyCdlib LGPL license and corresponding source
+        shell: bash
+        run: |
+          PYCDLIB_VERSION="$(python -c 'import importlib.metadata; print(importlib.metadata.version("pycdlib"))')"
+          mkdir -p third-party-source dist/BootPro/third_party
+          python -m pip download --no-deps --no-binary=:all: "pycdlib==${PYCDLIB_VERSION}" --dest third-party-source
+          cp licenses/PYCDLIB-LGPL-2.1.txt dist/BootPro/third_party/
+          cp third-party-source/* dist/BootPro/third_party/
       - name: Create Windows release archive
         if: runner.os == 'Windows'
         shell: pwsh
