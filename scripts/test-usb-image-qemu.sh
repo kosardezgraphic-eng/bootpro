@@ -87,7 +87,9 @@ timeout 20s qemu-system-x86_64 \
   -machine pc \
   -cpu max \
   -m 1024 \
-  -drive "format=raw,file=$IMAGE,if=ide" \
+  -drive "if=none,id=bootusb,format=raw,file=$IMAGE" \
+  -device usb-storage,drive=bootusb,bootindex=0 \
+  -boot menu=off \
   -display none \
   -serial "file:$BIOS_LOG" \
   -monitor none \
